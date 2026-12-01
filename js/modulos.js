@@ -1503,7 +1503,7 @@
       const condDef = [{ k: 'Garantía', v: '3 meses sobre el servicio prestado' }, { k: 'Forma de pago', v: '50% anticipo, 50% contra entrega' }, { k: 'Flete', v: 'No aplica' },
         { k: `${E.banco || 'Banco'} Cta. ${E.tipo_cuenta || ''} No`, v: [E.numero_cuenta, E.cobro_titular || E.nombre].filter(Boolean).join(' · ') }, { k: 'Validez de la oferta', v: '30 días hábiles' }, { k: 'Tiempo de entrega', v: 'Según cronograma acordado con la entidad' }];
       const o = { modo: d0 ? 'elaborar' : (nuevo ? 'elaborar' : 'adjuntar'), doc: d0?.doc || 'Cotización', lineas: d0?.lineas?.length ? d0.lineas.map((l) => ({ ...l })) : [{ codigo: '', descripcion: '', cantidad: 1, unitario: '', desc: 0, iva: noIva ? 0 : 19 }],
-        cond: d0?.cond ? d0.cond.map((c) => ({ ...c })) : condDef, nota: d0?.nota ?? '', atencion: d0?.atencion || '', firmar: d0?.firmar ?? true,
+        cond: d0?.cond ? d0.cond.map((c) => ({ ...c })) : condDef, nota: d0?.nota ?? '', atencion: d0?.atencion || '', firmar: d0?.firmar ?? true, firmaImg: d0?.firma_img || (() => { if (d0) return ''; try { return localStorage.getItem('ibcol_firma_fact') || ''; } catch { return ''; } })(),
         elaboro: d0?.elaboro || { nombre: E.responsable || '', cargo: E.cargo || 'Ingeniera Biomédica', email: E.email || '', telefono: [E.telefono, E.telefono2].filter(Boolean).join(' - ') }, ivaDef: noIva ? 0 : 19 };
       const calc = (l) => { const br = (Number(l.cantidad) || 0) * (Number(l.unitario) || 0), ds = Number(l.desc) || 0, b = br - ds; return { br, ds, b, iv: Math.round(b * (Number(l.iva) || 0)) / 100 }; };
       o.total = () => o.lineas.reduce((t, l) => { const c = calc(l); return t + c.b + c.iv; }, 0);
@@ -1518,7 +1518,11 @@
           <div class="lbl" style="margin-top:10px">Condiciones comerciales</div><div data-fcond>${o.condHTML()}</div><button type="button" class="btn sm" data-ca>${I.mas} Condición</button>
           <div class="fields" style="margin-top:8px">${f.area('nota', 'Nota (opcional)', o.nota, { rows: 2, full: true })}</div>
           <div class="fields">${f.input('el_nombre', 'Elaboró', o.elaboro.nombre)}${f.input('el_cargo', 'Cargo', o.elaboro.cargo)}${f.input('el_email', 'Correo', o.elaboro.email)}${f.input('el_tel', 'Teléfono', o.elaboro.telefono)}</div>
-           <label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" name="firmar" ${o.firmar ? 'checked' : ''}> Incluir la firma de Mi empresa</label>
+           <div class="field" style="margin-top:6px"><span class="lbl">Firma del documento</span>
+            <div class="actions" style="align-items:center"><label style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><input type="checkbox" name="firmar" ${o.firmar ? 'checked' : ''}> Incluir firma</label>
+            <span data-ffprev style="display:inline-flex;align-items:center;gap:8px"></span>
+            <button type="button" class="btn sm" data-ffcam>${I.firma} Cambiar firma</button><button type="button" class="btn sm" data-ffmi>Usar la de Mi empresa</button></div>
+            <span class="muted" style="font-size:.8rem">Por defecto se usa la firma de Mi empresa; «Cambiar firma» permite dibujarla o cargar la imagen de quien elabora (se recuerda para las siguientes).</span></div>
           <div class="actions" style="margin-top:6px"><button type="button" class="btn sm" data-fprev>${I.pdf} Vista previa</button></div>
         </div></fieldset>`;
       o.leer = (b) => {
@@ -1529,11 +1533,13 @@
         o.elaboro = { nombre: g('el_nombre'), cargo: g('el_cargo'), email: g('el_email'), telefono: g('el_tel') };
         o.modo = b.querySelector('[name=fmodo]:checked')?.value || 'adjuntar'; return o;
       };
-      o.datos = () => ({ doc: o.doc, atencion: o.atencion, lineas: o.lineas.filter((l) => String(l.descripcion || '').trim()), cond: o.cond.filter((c) => c.k || c.v), nota: o.nota, elaboro: o.elaboro, firmar: o.firmar });
+      o.datos = () => ({ doc: o.doc, atencion: o.atencion, lineas: o.lineas.filter((l) => String(l.descripcion || '').trim()), cond: o.cond.filter((c) => c.k || c.v), nota: o.nota, elaboro: o.elaboro, firmar: o.firmar, firma_img: o.firmaImg || '' });
       o.bind = (b) => {
         const tab = b.querySelector('[data-ftab]'), cn = b.querySelector('[data-fcond]'), tt = b.querySelector('[data-ftot]'), tf = b.querySelector('[name=total]');
         const recalc = () => { o.leer(b); b.querySelectorAll('[data-ln]').forEach((tr) => { const l = o.lineas[+tr.dataset.ln]; const c = calc(l); tr.querySelector('[data-lt]').textContent = PDF.pesos(c.b + c.iv); }); tt.textContent = `Total a pagar ${PDF.pesos(o.total())}`; if (o.modo === 'elaborar' && tf) tf.value = Math.round(o.total()); };
         const modo = () => { o.leer(b); b.querySelector('[data-felab]').hidden = o.modo !== 'elaborar'; b.querySelector('[data-fadj]').hidden = o.modo === 'elaborar'; if (tf) tf.readOnly = o.modo === 'elaborar'; recalc(); };
+        const pintaF = () => { const fi = o.firmaImg || st.firma; b.querySelector('[data-ffprev]').innerHTML = fi ? `<img src="${fi}" alt="Firma" style="height:38px;max-width:150px;object-fit:contain;background:#fff;border:1px solid var(--line,#ddd);border-radius:6px;padding:2px"><span class="muted" style="font-size:.8rem">${o.firmaImg ? 'Firma cambiada' : 'Firma de Mi empresa'}</span>` : '<span class="muted">Sin firma registrada</span>'; b.querySelector('[data-ffmi]').style.display = o.firmaImg ? '' : 'none'; };
+        pintaF();
         b.querySelectorAll('[name=fmodo]').forEach((r) => { r.onchange = modo; });
         b.querySelector('[data-felab]').addEventListener('input', recalc);
         b.querySelector('[data-felab]').addEventListener('click', async (e) => {
@@ -1551,6 +1557,8 @@
               alAbrir: (mm) => { mm.body.querySelector('[data-cb]').oninput = (ev) => { const q = ev.target.value.toLowerCase(); mm.body.querySelectorAll('[data-ct]').forEach((l) => { l.hidden = q && !l.dataset.ct.includes(q); }); }; },
               acciones: [{ t: 'Cancelar' }, { t: 'Agregar', cls: 'pri', fn: (mm) => { o.leer(b); o.lineas = o.lineas.filter((l) => String(l.descripcion || '').trim()); mm.body.querySelectorAll('[data-ci]:checked').forEach((c) => { const p2 = opts[+c.dataset.ci]; o.lineas.push({ codigo: p2.cod, descripcion: p2.d, cantidad: 1, unitario: p2.v, desc: 0, iva: o.ivaDef }); }); if (!o.lineas.length) o.lineas.push({ codigo: '', descripcion: '', cantidad: 1, unitario: '', desc: 0, iva: o.ivaDef }); tab.innerHTML = o.tabla(); recalc(); } }] });
           }
+          if (t.matches('[data-ffcam]')) { const r = await UI.pedirFirma({ titulo: 'Firma del documento', actual: o.firmaImg || null, nota: 'Firma de quien elabora o autoriza el documento.' }); if (r) { o.firmaImg = r; try { localStorage.setItem('ibcol_firma_fact', r); } catch {} const c = b.querySelector('[name=firmar]'); if (c) c.checked = true; pintaF(); } }
+          if (t.matches('[data-ffmi]')) { o.firmaImg = ''; try { localStorage.removeItem('ibcol_firma_fact'); } catch {} pintaF(); }
           if (t.matches('[data-fprev]')) { o.leer(b); const v = leer(b); const ent = ents.find((e2) => e2.id === v.entidad_id); if (!ent) return toast('Seleccione la entidad', true); const docP = PDF.docComercialIB({ x: { numero: v.numero, fecha: v.fecha, items: o.datos() }, ent, emp: st.emp, firma: st.firma }); UI.verPDF({ titulo: `${o.doc} ${v.numero}`, blob: docP.output('blob'), nombre: `${o.doc}_${v.numero}.pdf` }); }
         });
         modo();

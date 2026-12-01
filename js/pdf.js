@@ -830,7 +830,7 @@ window.PDF = (() => {
     if (d.nota) { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); const ls = doc.splitTextToSize(`NOTA: ${d.nota}`, XW - 8); if (y + ls.length * 4 > hP - 22) { doc.addPage(); marco(); y = 18; } doc.text(ls, X0 + 4, y); y += ls.length * 4 + 4; }
     // quien elabora
     const el = d.elaboro || {}; y += 8; if (y + 26 > hP - 16) { doc.addPage(); marco(); y = 20; }
-    if (d.firmar && firma) { logo(doc, firma, X0 + 4, y - 4, 45, 14); y += 12; }
+    const fImg = d.firmar ? (d.firma_img || firma) : null; if (fImg) { logo(doc, fImg, X0 + 4, y - 4, 45, 14); y += 12; }
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(String(el.nombre || '').toUpperCase(), X0 + 4, y); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
     [el.cargo, el.email, el.telefono].filter(Boolean).forEach((l, i) => doc.text(String(l), X0 + 4, y + 4 + i * 3.8));
     // pie
