@@ -463,7 +463,7 @@ window.APP = (() => {
       ${sede ? migas([...A.rutaEnt(ent), sede.toUpperCase()]) : esProp() ? migas([['Entidades', 'entidades'], ent.razon_social]) : ''}
       <div class="page-head"><div><span class="eyebrow">${sede ? `Sede · ${h(ent.razon_social)}` : 'Carpeta digital de la entidad'}</span><h1>${h(sede ? sede.toUpperCase() : ent.razon_social)}</h1>
         <span class="muted">NIT <span class="mono">${h(ent.nit || '—')}</span> · REPS <span class="mono">${h(ent.reps || '—')}</span> · ${h(ent.ciudad || '')}</span></div>
-        ${esProp() ? `<div class="actions"><button class="btn" data-act="editEnt">${I.edit} Editar</button><button class="btn" data-act="usuariosEnt">${I.users} Accesos</button>${sede ? `<button class="btn danger" data-act="borrarSede" data-s="${h(sede)}">${I.del} Eliminar sede</button>` : ''}${!sede ? `<button class="btn" data-act="nuevaSede" title="Agregar una sede o servicio (ej. HOME CARE)">${I.mas} Sede</button>` : ''}<button class="btn" data-act="carpetaPDF" title="Descargar toda la carpeta de la entidad en un solo PDF (solo administrador)">${I.pdf} Descargar carpeta</button><button class="btn" data-act="configCarp" title="Quitar o volver a mostrar carpetas para esta entidad">${I.carpeta} Carpetas${ocE.size + A.ocultas(ent, 'eq').size ? ` <span class="pill">${ocE.size + A.ocultas(ent, 'eq').size} quitadas</span>` : ''}</button><button class="btn pri" data-act="importarDrive">${I.subir} Importar carpeta de la entidad</button></div>` : ''}</div>
+        ${esProp() ? `<div class="actions"><button class="btn" data-act="editEnt">${I.edit} Editar</button><button class="btn" data-act="usuariosEnt">${I.users} Accesos</button>${sede ? `<button class="btn danger" data-act="borrarSede" data-s="${h(sede)}">${I.del} Eliminar sede</button>` : ''}${!sede ? `<button class="btn" data-act="nuevaSede" title="Agregar una sede o servicio (ej. HOME CARE)">${I.mas} Sede</button>` : ''}<button class="btn" data-act="carpetaPDF" title="Descargar toda la carpeta de la entidad en un solo PDF (solo administrador)">${I.pdf} Descargar carpeta</button><button class="btn" data-act="papelera" title="Documentos y reportes eliminados de esta entidad: ver y restaurar">${I.del} Papelera</button><button class="btn" data-act="configCarp" title="Quitar o volver a mostrar carpetas para esta entidad">${I.carpeta} Carpetas${ocE.size + A.ocultas(ent, 'eq').size ? ` <span class="pill">${ocE.size + A.ocultas(ent, 'eq').size} quitadas</span>` : ''}</button><button class="btn pri" data-act="importarDrive">${I.subir} Importar carpeta de la entidad</button></div>` : ''}</div>
       ${tarjetasSedes}
       <section class="panel" data-reportes></section>
       ${A.kpiTiles(k, ['mp', 'mm', 'mv', 'disp'])}
@@ -489,6 +489,7 @@ window.APP = (() => {
         } }],
       }),
       editEnt: () => A.formEntidad(ent),
+      papelera: () => A.papelera(ent, sede || null),
       usuariosEnt: () => go('usuarios', { ent: id }),
       importarDrive: () => A.importarEntidad(ent),
       configCarp: () => A.configCarpetas(ent),
@@ -1293,6 +1294,47 @@ window.APP = (() => {
     }
   };
   A.guardarConfig = (ent, config) => guardarConfig(ent, config);
+  // ================================================================== v216 · PAPELERA (documentos y reportes eliminados) por entidad y sede
+  // Se arma con la pista de auditoría (copia completa del registro al eliminar). Desde v216 el archivo de un documento eliminado se conserva,
+  // así que se puede restaurar tal cual (mismo equipo, carpeta y subcarpeta). Restaurar en una sede no toca las demás sedes ni entidades.
+  A.papelera = async (ent, sedeIni = null) => {
+    const nrm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const pg = UI.cargando ? UI.cargando('Revisando la papelera…') : null;
+    let filas = [], r2 = null;
+    try {
+      const [aDoc, aMto, eqs, cons, docs, mts] = await Promise.all([
+        S.list('auditoria', { tabla: 'documentos', accion: 'DELETE' }, '-fecha', 6000, { completo: true }).catch(() => []),
+        S.list('auditoria', { tabla: 'mantenimientos', accion: 'DELETE' }, '-fecha', 2000, { completo: true }).catch(() => []),
+        S.list('equipos', { entidad_id: ent.id }), S.list('consultorios', { entidad_id: ent.id }), S.list('documentos', { entidad_id: ent.id }), S.list('mantenimientos', { entidad_id: ent.id })]);
+      try { r2 = new Set((await S.r2Lista()).map((x) => x.ruta)); } catch { r2 = null; }
+      const vivos = new Set([...docs.map((d) => d.id), ...mts.map((m) => m.id)]);
+      const eqd = (id) => eqs.find((e) => e.id === id), sedeDe = (id) => { const e = eqd(id); return e ? (cons.find((c) => c.id === e.consultorio_id)?.sede || 'Sede principal') : ''; };
+      const lim = new Date(Date.now() - 120 * 864e5).toISOString();
+      const vistos = new Set();
+      [...aDoc.map((x) => ({ ...x, _t: 'doc' })), ...aMto.map((x) => ({ ...x, _t: 'mto' }))].filter((x) => x.antes?.id && x.antes.entidad_id === ent.id && x.fecha >= lim && !vivos.has(x.antes.id)).sort((a, b) => b.fecha.localeCompare(a.fecha)).forEach((x) => {
+        if (vistos.has(x.antes.id)) return; vistos.add(x.antes.id); const b = x.antes, e = eqd(b.equipo_id);
+        filas.push({ x, t: x._t, b, sede: b.equipo_id ? sedeDe(b.equipo_id) : (String(b.subcarpeta || '').split('/')[0] || 'Toda la entidad'), equipo: e ? `${e.codigo_inv || ''} ${e.nombre || ''}`.trim() : (b.equipo_id ? '(equipo eliminado)' : '—'), eqExiste: !b.equipo_id || !!e,
+          carpeta: x._t === 'mto' ? `Reporte ${({ preventivo: 'mantenimiento preventivo', correctivo: 'mantenimiento correctivo', metrologia: 'metrología' })[b.tipo] || b.tipo}` : `${A.nomCarpeta ? A.nomCarpeta(ent, b.equipo_id ? 'eq' : 'ent', b.carpeta, e) : b.carpeta}${b.subcarpeta ? ' / ' + b.subcarpeta : ''}`,
+          nombre: x._t === 'mto' ? `N° ${b.numero || ''} · ${UI.fecha(b.fecha)}` : b.nombre, archivoOk: x._t === 'mto' ? true : (r2 ? r2.has(b.archivo) : null) });
+      });
+    } finally { pg?.cerrar?.(); }
+    const sedes = [...new Set(filas.map((f) => f.sede))].sort();
+    let fS = sedeIni && sedes.includes(sedeIni) ? sedeIni : '', fT = '', q = '';
+    const tabla = () => { const L = filas.filter((f) => (!fS || f.sede === fS) && (!fT || f.t === fT) && (!q || nrm(`${f.equipo} ${f.nombre} ${f.carpeta}`).includes(q)));
+      return L.length ? `<div class="tbl-wrap" style="max-height:52vh;overflow:auto"><table class="tbl" style="font-size:.82rem"><thead><tr><th>Eliminado</th><th>Sede</th><th>Equipo</th><th>Carpeta</th><th>Documento / reporte</th><th></th></tr></thead><tbody>${L.slice(0, 400).map((f) => `<tr><td style="white-space:nowrap">${UI.fecha(f.x.fecha.slice(0, 10))}</td><td>${h(f.sede)}</td><td>${h(f.equipo)}</td><td>${h(f.carpeta)}</td><td>${h(f.nombre)}</td><td style="white-space:nowrap">${!f.eqExiste ? '<span class="muted">equipo eliminado</span>' : f.archivoOk === false ? '<span class="muted" title="Se eliminó antes de que existiera la papelera (30/11/2026): el archivo ya no está en la nube">sin archivo</span>' : `<button type="button" class="btn sm pri" data-rest="${f.b.id}">↺ Restaurar</button>`}</td></tr>`).join('')}</tbody></table></div>${L.length > 400 ? `<p class="muted">Se muestran 400 de ${L.length}; use el buscador.</p>` : ''}` : '<div class="empty">No hay elementos eliminados con estos filtros (últimos 120 días).</div>'; };
+    modal({ titulo: `Papelera · ${ent.razon_social}`, size: 'wide', cuerpo: `<p class="muted" style="font-size:.85rem;margin:0 0 8px">Documentos y reportes eliminados en los últimos 120 días. «Restaurar» lo devuelve a su mismo equipo, sede y carpeta. Cada sede y cada entidad son independientes: restaurar o eliminar aquí no afecta a las demás. Los documentos eliminados antes del 30/11/2026 ya no tienen el archivo en la nube.</p>
+      <div class="actions" style="margin-bottom:8px"><select data-ps aria-label="Sede"><option value="">Todas las sedes</option>${sedes.map((x) => `<option ${x === fS ? 'selected' : ''}>${h(x)}</option>`).join('')}</select><select data-pt aria-label="Tipo"><option value="">Documentos y reportes</option><option value="doc">Solo documentos</option><option value="mto">Solo reportes de mantenimiento</option></select><input type="search" data-pq placeholder="Buscar equipo, nombre, carpeta…" aria-label="Buscar" style="min-width:220px"></div><div data-pl>${tabla()}</div>`,
+      alAbrir: (m) => {
+        const box = m.body.querySelector('[data-pl]'), re = () => { box.innerHTML = tabla(); };
+        m.body.querySelector('[data-ps]').onchange = (e) => { fS = e.target.value; re(); }; m.body.querySelector('[data-pt]').onchange = (e) => { fT = e.target.value; re(); }; m.body.querySelector('[data-pq]').oninput = (e) => { q = nrm(e.target.value); re(); };
+        box.onclick = async (e) => { const bt = e.target.closest('[data-rest]'); if (!bt) return; const f = filas.find((y) => y.b.id === bt.dataset.rest); if (!f) return;
+          bt.disabled = true; bt.textContent = 'Restaurando…';
+          try { const fila = { ...f.b }; delete fila.updated_at; await S.insert(f.t === 'mto' ? 'mantenimientos' : 'documentos', fila); S.log('RESTAURAR', f.t === 'mto' ? 'mantenimientos' : 'documentos', fila.id, `Papelera: ${f.equipo} · ${f.nombre}`);
+            filas = filas.filter((y) => y !== f); re(); toast(`Restaurado: ${f.nombre}`); }
+          catch (er) { toast('No se pudo restaurar: ' + er.message, true); bt.disabled = false; bt.textContent = '↺ Restaurar'; } };
+      }, acciones: [{ t: 'Cerrar', cls: 'pri', fn: () => { A.recargar(); } }] });
+  };
+
   A.quitarCarpeta = async (ent, tipo, k, nArch, eq = null, { sede = null, sedes = [] } = {}) => {
     const cat = tipo === 'eq' ? A.carpetasEq(ent, eq) : A.carpetasEnt(ent), c0 = cat.find((x) => x.k === k); if (!c0) return;
     const c = { ...c0, n: A.nomCarpeta(ent, tipo, k, eq) };

@@ -112,7 +112,7 @@
       if (!lote?.length) break;
       for (let i = 0; i < lote.length; i += 100) {
         const parte = lote.slice(i, i + 100);
-        try { await S.removeFiles(parte.map((x) => x.nombre)); total += parte.length; bytes += parte.reduce((s, x) => s + Number(x.tamano || 0), 0); }
+        try { await (S.purgeFiles || S.removeFiles).call(S, parte.map((x) => x.nombre)); total += parte.length; bytes += parte.reduce((s, x) => s + Number(x.tamano || 0), 0); }
         catch (e) { fallos++; console.warn('borrar huérfanos', e); if (fallos > 3) break; }
         res.textContent = `Borrando archivos huérfanos… ${total.toLocaleString('es-CO')} archivos · ${tam(bytes)} liberados`;
       }

@@ -182,10 +182,16 @@ window.Store = (() => {
         if (R2) { await r2('PUT', path, blob); try { await sb.storage.from('documentos').remove([path]); } catch {} return path; }
         chk(await sb.storage.from('documentos').upload(path, blob, { upsert: true, contentType: blob.type || 'application/octet-stream' })); return path;
       },
-      async removeFiles(paths) {
+      // v216 · PAPELERA: al eliminar un documento ya NO se borra el archivo de la nube; queda para poder restaurarlo desde «Papelera».
+      // Cada documento (y cada sede y entidad) tiene su propio archivo, así que eliminar uno nunca afecta a otro.
+      async removeFiles(paths) { /* se conserva el archivo (papelera) */ },
+      // borrado definitivo, solo para limpieza de almacenamiento (archivos que ningún documento usa)
+      async purgeFiles(paths) {
         if (!paths?.length) return;
-        if (R2) for (let i = 0; i < paths.length; i += 8) await Promise.all(paths.slice(i, i + 8).map((p) => r2('DELETE', p).catch(() => {})));
-        const r = await sb.storage.from('documentos').remove(paths); if (!R2) chk(r);
+        const d = await sb.from('documentos').select('archivo').in('archivo', paths); const enUso = new Set((d.data || []).map((x) => x.archivo));
+        const libres = paths.filter((p) => !enUso.has(p)); if (!libres.length) return;
+        if (R2) for (let i = 0; i < libres.length; i += 8) await Promise.all(libres.slice(i, i + 8).map((p) => r2('DELETE', p).catch(() => {})));
+        const r = await sb.storage.from('documentos').remove(libres); if (!R2) chk(r);
       },
       async removeFile(path) { if (path) await this.removeFiles([path]); },
       async fileBlob(path) {
@@ -404,6 +410,7 @@ window.Store = (() => {
       },
       async removeFile(path) { if (!esProp()) noPermiso(); memFiles.delete(path); await idbOp('readwrite', (s) => s.delete(path)); },
       async removeFiles(paths) { for (const p of paths || []) await this.removeFile(p); },
+      async purgeFiles(paths) { for (const p of paths || []) await this.removeFile(p); },
       async reemplazarArchivo(path, blob) { if (!esProp()) noPermiso(); memFiles.set(path, blob); await idbOp('readwrite', (s) => s.put(blob, path)); return path; },
       async log(accion, t, reg, detalle) { auditar(accion, t, reg, null, null, detalle); guardar(); },
       async crearUsuarioCliente({ usuario, clave, nombre, entidad_id, rol = 'cliente', sede = null }) {
