@@ -1428,7 +1428,7 @@
     const est = (e) => `<span class="pill ${['Aprobada', 'Pagada'].includes(e) ? 'ok' : ['Rechazada', 'Anulada'].includes(e) ? 'bad' : e === 'Enviada' ? 'acc' : 'warn'}">${h(e)}</span>`;
     el.innerHTML = `<section class="panel"><header><h2>${nom}</h2>${esProp() ? `<button class="btn pri" data-act="nuevoCom">${I.mas} ${tipo === 'cotizaciones' ? 'Nueva cotización' : tipo === 'factura' ? 'Registrar factura' : 'Nueva cuenta de cobro'}</button>` : ''}</header>
       ${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Número</th><th>Fecha</th>${entidadId ? '' : '<th>Entidad</th>'}<th>${tipo === 'cotizaciones' ? 'Validez' : 'Concepto'}</th><th class="r">Total</th><th>Estado</th><th></th></tr></thead><tbody>
-        ${lista.map((x) => `<tr class="clic" data-act="verCom" data-id="${x.id}"><td class="mono">${h(x.numero)}</td><td class="num">${UI.fecha(x.fecha)}</td>${entidadId ? '' : `<td>${h(en(x.entidad_id))}</td>`}<td class="muted">${tipo === 'cotizaciones' ? `${x.validez_dias || 30} días` : h((x.concepto || '').slice(0, 70))}</td><td class="r num"><b>${PDF.pesos(tot(x))}</b></td><td>${est(x.estado)}</td>
+        ${lista.map((x) => `<tr class="clic" data-act="verCom" data-id="${x.id}"><td class="mono">${h(x.numero)}${tipo === 'factura' ? `<br><span class="pill" style="font-family:inherit;font-size:.72rem">${h(A.docFact(x))}</span>` : ''}</td><td class="num">${UI.fecha(x.fecha)}</td>${entidadId ? '' : `<td>${h(en(x.entidad_id))}</td>`}<td class="muted">${tipo === 'cotizaciones' ? `${x.validez_dias || 30} días` : h((x.concepto || '').slice(0, 70))}</td><td class="r num"><b>${PDF.pesos(tot(x))}</b></td><td>${est(x.estado)}</td>
           <td><div class="row-actions"><button class="icon-btn" data-act="verCom" data-id="${x.id}" aria-label="Ver PDF" title="${tipo === 'cotizaciones' ? 'Cotización para el cliente: equipos y servicios, valor total y forma de pago' : 'Ver PDF'}">${I.pdf}</button>${tipo === 'cotizaciones' && esProp() ? `<button class="icon-btn" data-act="verCom" data-id="${x.id}" data-detalle="1" aria-label="Detalle con valores (solo usted)" title="Detalle con valores unitarios (solo usted)">${I.ojo}</button>` : ''}${esProp() ? `${tipo === 'cotizaciones' && x.estado === 'Aprobada' ? `<button class="btn sm" data-act="convertir" data-id="${x.id}">Cuenta de cobro</button>` : ''}<button class="icon-btn" data-act="editCom" data-id="${x.id}" aria-label="Editar">${I.edit}</button><button class="icon-btn bad" data-act="delCom" data-id="${x.id}" aria-label="Eliminar">${I.del}</button>` : ''}</div></td></tr>`).join('')}
       </tbody></table></div>` : '<div class="empty">Sin registros.</div>'}</section>`;
     const reg = (id) => lista.find((x) => x.id === id);
@@ -1442,7 +1442,7 @@
         if (tipo === 'factura') {
           if (!x.archivo) return toast('Esta factura no tiene PDF adjunto', true);
           const b = await S.fileBlob(x.archivo); if (!b) return toast('El archivo no está disponible', true);
-          return UI.verPDF({ titulo: `Factura ${x.numero}`, blob: b, nombre: `Factura_${x.numero}.pdf` });
+          const dl = A.docFact(x); return UI.verPDF({ titulo: `${dl} ${x.numero}`, blob: b, nombre: `${dl.replace(/\s+/g, '_')}_${x.numero}.pdf` });
         }
         const detalle = tipo === 'cotizaciones' && esProp() && !!d.detalle;
         const its = tipo === 'cotizaciones' ? (esProp() ? await A.itemsCot(x) : x.items || []) : [];
@@ -1455,6 +1455,7 @@
   };
 
   // v221 · consecutivo automático de los documentos elaborados en Facturas: COT / FV / CS / OS - AAAA - NNN
+  A.docFact = (x) => { const d = x?.items?.doc; if (d) return d; const n = String(x?.numero || '').toUpperCase(); return n.startsWith('COT-') ? 'Cotización' : n.startsWith('CS-') ? 'Cuenta de servicios' : n.startsWith('OS-') ? 'Orden de servicio' : 'Factura'; };
   A.PREF_DOC = { 'Cotización': 'COT', 'Factura de venta': 'FV', 'Cuenta de servicios': 'CS', 'Orden de servicio': 'OS' };
   A.numerosFactura = async () => { const [a, b] = await Promise.all([S.list('cobros', { tipo: 'factura' }).catch(() => []), S.list('cotizaciones').catch(() => [])]); return [...a.map((r) => ({ id: r.id, n: r.numero, t: 'cobros' })), ...b.map((r) => ({ id: r.id, n: r.numero, t: 'cotizaciones' }))]; };
   A.consecFactura = (doc, fecha, nums) => {
@@ -1551,6 +1552,9 @@
         const pintaF = () => { const fi = o.firmaImg || st.firma; b.querySelector('[data-ffprev]').innerHTML = fi ? `<img src="${fi}" alt="Firma" style="height:38px;max-width:150px;object-fit:contain;background:#fff;border:1px solid var(--line,#ddd);border-radius:6px;padding:2px"><span class="muted" style="font-size:.8rem">${o.firmaImg ? 'Firma cambiada' : 'Firma de Mi empresa'}</span>` : '<span class="muted">Sin firma registrada</span>'; b.querySelector('[data-ffmi]').style.display = o.firmaImg ? '' : 'none'; };
         pintaF();
         b.querySelectorAll('[name=fmodo]').forEach((r) => { r.onchange = modo; });
+        const tituloDoc = () => { o.leer(b); const hd = b.closest('.modal')?.querySelector('h2, .modal-title, header h3'); const lb = b.querySelector('label[for=f_numero]');
+          const dl = o.modo === 'elaborar' ? o.doc : 'Factura electrónica'; if (hd) hd.textContent = nuevo ? `${dl} nueva` : `${dl} ${x?.numero || ''}`; if (lb) lb.textContent = `Número ${o.modo === 'elaborar' ? (o.doc === 'Cotización' ? 'de la cotización' : o.doc === 'Factura de venta' ? 'de la factura' : 'del documento') : 'de la factura'} *`; };
+        b.querySelector('[name=doc_tipo]')?.addEventListener('change', tituloDoc); b.querySelectorAll('[name=fmodo]').forEach((r) => r.addEventListener('change', tituloDoc)); tituloDoc();
         if (autoNum !== null) {
           const nIn = b.querySelector('[name=numero]'), fIn = b.querySelector('[name=fecha]'), dSel = b.querySelector('[name=doc_tipo]');
           const ayuda = document.createElement('span'); ayuda.className = 'muted'; ayuda.style.cssText = 'font-size:.78rem;display:block;margin-top:2px'; nIn.after(ayuda);
@@ -1585,7 +1589,7 @@
       return o;
     })();
     modal({
-      titulo: { cotizaciones: 'Cotización', cuenta_cobro: 'Cuenta de cobro', factura: 'Factura' }[tipo] + (nuevo ? ' nueva' : ` ${x.numero}`), size: 'wide',
+      titulo: (tipo === 'factura' ? (nuevo ? 'Cotización / factura' : A.docFact(x)) : { cotizaciones: 'Cotización', cuenta_cobro: 'Cuenta de cobro' }[tipo]) + (nuevo ? ' nueva' : ` ${x.numero}`), size: 'wide',
       cuerpo: `<form class="form" onsubmit="return false"><div class="fields">
         ${f.sel('entidad_id', 'Entidad *', [['', '— Seleccione —'], ...ents.map((e) => [e.id, e.razon_social])], x?.entidad_id || entidadId || '')}${f.input('numero', tipo === 'factura' ? 'Número de factura *' : 'Número', numero)}${f.input('fecha', 'Fecha', x?.fecha || UI.hoy(), { type: 'date' })}
         ${tipo === 'cotizaciones' ? `${f.input('validez_dias', 'Validez (días)', x?.validez_dias || 30, { type: 'number' })}${f.input('iva', 'IVA %', x?.iva ?? 0, { type: 'number' })}${f.sel('descuento_tipo', 'Descuento en', [['%', 'Porcentaje (%)'], ['$', 'Valor ($)']], x?.descuento_tipo || '%')}${f.input('descuento', 'Descuento (sobre el subtotal, antes de IVA)', x?.descuento || '', { type: 'number', attrs: 'min="0" step="any"' })}${f.sel('estado', 'Estado', ['Borrador', 'Enviada', 'Aprobada', 'Rechazada'], x?.estado || 'Borrador')}`
