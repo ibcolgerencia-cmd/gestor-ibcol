@@ -775,5 +775,68 @@ window.PDF = (() => {
     return s;
   }
 
-  return { descuentoCot, planPagoCot, formaPagoCot, nuevo, encabezado, documento, hojaVida, inventario, cronograma, mantenimiento, alertas, evento, acta, cotizacion, cuentaCobro, indicadores, firmarPDF, enLetras, fF, pesos };
+
+  // v217 · Cotización / factura elaborada en el gestor con formato tipo factura comercial (logo y datos de IBCOL, ítems con
+  // código, cantidad, valor unitario, descuento e IVA por línea, totales, condiciones comerciales y datos de contacto).
+  function docComercialIB({ x, ent, emp = {}, firma = null }) {
+    const d = x.items || {}, L = (d.lineas || []).filter((i) => String(i.descripcion || '').trim());
+    const doc = nuevo(); const w = W(doc), hP = doc.internal.pageSize.getHeight(), X0 = 12, XW = w - 24;
+    const n2 = (v) => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const calc = (i) => { const br = (Number(i.cantidad) || 0) * (Number(i.unitario) || 0), ds = Number(i.desc) || 0, base = br - ds, iv = Math.round(base * (Number(i.iva) || 0)) / 100; return { br, ds, base, iv, tot: base + iv }; };
+    const marco = () => { doc.setDrawColor(200); doc.setLineWidth(0.3); doc.roundedRect(X0, 10, XW, hP - 20, 2, 2); };
+    marco();
+    // encabezado: logo y datos de IBCOL (izquierda) · título, número y cliente (derecha)
+    let y = 16;
+    if (window.IBCOL_LOGO) logo(doc, window.IBCOL_LOGO, X0 + 28, y, 52, 20);
+    doc.setTextColor(...TXT); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    const cx = X0 + 54; let yy = y + 26;
+    doc.text(String(emp.nombre || 'IBCOL Ingeniería Biomédica de Colombia').toUpperCase(), cx, yy, { align: 'center' }); yy += 4.2;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+    [emp.nit ? `NIT ${emp.nit}` : '', emp.direccion || '', [emp.telefono, emp.telefono2].filter(Boolean).length ? `Tel: ${[emp.telefono, emp.telefono2].filter(Boolean).join(' - ')}` : '', emp.email || '', `${emp.ciudad || 'Popayán - Cauca'} - Colombia`].filter(Boolean).forEach((l) => { doc.text(l, cx, yy, { align: 'center' }); yy += 3.8; });
+    const rx = w - X0 - 4;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text(d.doc || 'Cotización', rx, y + 4, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.text(`No. ${x.numero || ''}`, rx, y + 10, { align: 'right' });
+    const bx = w / 2 + 14, bw = rx - bx; let by = y + 14;
+    const filasP = [['Para :', ent?.razon_social || ''], ['Nit :', ent?.nit || ''], ['Fecha :', x.fecha || ''], ...(d.atencion ? [['Atención :', d.atencion]] : [])];
+    doc.setDrawColor(190); const hB = filasP.reduce((s, r) => s + Math.max(1, doc.splitTextToSize(String(r[1]), bw - 30).length) * 3.8 + 1.6, 2);
+    doc.rect(bx, by, bw, hB); by += 4.2;
+    filasP.forEach(([k, v]) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.text(k, bx + 22, by, { align: 'right' }); doc.setFont('helvetica', 'normal'); const ls = doc.splitTextToSize(String(v), bw - 30); ls.forEach((l, i) => doc.text(l, rx - 1.5, by + i * 3.8, { align: 'right' })); by += ls.length * 3.8 + 1.6; });
+    y = Math.max(yy, by) + 8;
+    // ítems
+    doc.autoTable({ startY: y, theme: 'grid', margin: { left: X0 + 2, right: X0 + 2, top: 16, bottom: 18 },
+      head: [['Ítem', 'Código', 'Descripción', 'Cantidad', 'Vr. Unitario', 'Valor desc.', 'Impto. Cargo', 'Vr. Total']],
+      body: L.map((i, k) => { const c = calc(i); return [k + 1, i.codigo || '', i.descripcion, n2(i.cantidad || 0), n2(i.unitario), n2(c.ds), `${Number(i.iva) || 0} %`, n2(c.tot)]; }),
+      styles: { fontSize: 8, cellPadding: 1.6, lineColor: [205, 205, 205], lineWidth: 0.2, textColor: TXT, valign: 'top' }, headStyles: { fillColor: [228, 228, 228], textColor: TXT, fontStyle: 'bold', halign: 'center', valign: 'middle' },
+      columnStyles: { 0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 20 }, 3: { cellWidth: 16, halign: 'right' }, 4: { cellWidth: 23, halign: 'right' }, 5: { cellWidth: 17, halign: 'right' }, 6: { cellWidth: 14, halign: 'center' }, 7: { cellWidth: 24, halign: 'right' } },
+      didDrawPage: () => marco() });
+    y = doc.lastAutoTable.finalY + 6;
+    // totales
+    const T = L.map(calc), bruto = T.reduce((s, c) => s + c.br, 0), dsc = T.reduce((s, c) => s + c.ds, 0), sub = bruto - dsc, total = T.reduce((s, c) => s + c.tot, 0);
+    const porIva = {}; L.forEach((i, k) => { const r = Number(i.iva) || 0; if (r) porIva[r] = (porIva[r] || 0) + T[k].iv; });
+    const tot = [['Total Bruto', n2(bruto)], ...(dsc ? [['Descuentos', n2(dsc)]] : []), ['Subtotal', n2(sub)], ...Object.entries(porIva).map(([r, v]) => [`IVA ${r}%`, n2(v)]), ['Total a Pagar', n2(total)]];
+    if (y + tot.length * 6.5 > hP - 22) { doc.addPage(); marco(); y = 18; }
+    doc.autoTable({ startY: y, theme: 'plain', margin: { left: w - X0 - 2 - 74, right: X0 + 2 }, body: tot, styles: { fontSize: 9, cellPadding: 1.4, textColor: TXT }, columnStyles: { 0: { fontStyle: 'bold', halign: 'right', cellWidth: 44 }, 1: { halign: 'right' } },
+      didParseCell: (c) => { if (c.row.index === tot.length - 1) { c.cell.styles.fillColor = [228, 228, 228]; c.cell.styles.fontStyle = 'bold'; } } });
+    y = doc.lastAutoTable.finalY + 4;
+    if (total) { doc.setFont('helvetica', 'italic'); doc.setFontSize(8); const ls = doc.splitTextToSize(`Son: ${enLetras(Math.round(total))} pesos m/cte.`, XW - 10); if (y + ls.length * 4 > hP - 22) { doc.addPage(); marco(); y = 18; } doc.text(ls, X0 + 4, y); y += ls.length * 4 + 4; }
+    // condiciones comerciales
+    const cond = (d.cond || []).filter((r) => String(r.v || '').trim());
+    if (cond.length) {
+      if (y + 12 > hP - 22) { doc.addPage(); marco(); y = 18; }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text('CONDICIONES COMERCIALES', X0 + 4, y); y += 6;
+      cond.forEach((r) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); const ls = doc.splitTextToSize(String(r.v), XW - 70); if (y + ls.length * 4 > hP - 22) { doc.addPage(); marco(); y = 18; }
+        if (r.k) doc.text(`${r.k}:`, X0 + 4, y); doc.text(ls, r.k ? X0 + 62 : X0 + 4, y); y += ls.length * 4 + 2.6; });
+    }
+    if (d.nota) { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); const ls = doc.splitTextToSize(`NOTA: ${d.nota}`, XW - 8); if (y + ls.length * 4 > hP - 22) { doc.addPage(); marco(); y = 18; } doc.text(ls, X0 + 4, y); y += ls.length * 4 + 4; }
+    // quien elabora
+    const el = d.elaboro || {}; y += 8; if (y + 26 > hP - 16) { doc.addPage(); marco(); y = 20; }
+    if (d.firmar && firma) { logo(doc, firma, X0 + 4, y - 4, 45, 14); y += 12; }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(String(el.nombre || '').toUpperCase(), X0 + 4, y); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+    [el.cargo, el.email, el.telefono].filter(Boolean).forEach((l, i) => doc.text(String(l), X0 + 4, y + 4 + i * 3.8));
+    // pie
+    const nP = doc.getNumberOfPages(); for (let i = 1; i <= nP; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120); doc.text(`${i}/${nP}`, w - X0 - 2, hP - 5, { align: 'right' }); doc.text('Elaborado en el Gestor Biomédico IBCOL', X0 + 2, hP - 5); doc.setTextColor(...TXT); }
+    return doc;
+  }
+
+  return { docComercialIB, descuentoCot, planPagoCot, formaPagoCot, nuevo, encabezado, documento, hojaVida, inventario, cronograma, mantenimiento, alertas, evento, acta, cotizacion, cuentaCobro, indicadores, firmarPDF, enLetras, fF, pesos };
 })();

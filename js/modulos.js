@@ -1495,6 +1495,68 @@
     };
     const objetoDe = (entId) => String(st.fmt.cotizacion?.objeto ?? CAT.FORMATOS.cotizacion.objeto ?? '').replaceAll('{ENTIDAD}', ents.find((e) => e.id === entId)?.razon_social?.toUpperCase() || 'SU INSTITUCIÓN');
     const itemsCols = [{ k: 'descripcion', ph: 'Descripción del servicio o producto', w: '3fr' }, { k: 'cantidad', ph: 'Cant.', type: 'number', w: '.6fr' }, { k: 'valor', ph: 'Valor unitario', type: 'number', w: '1fr' }];
+    // v217 · en Facturas: elaborar en el gestor una cotización / factura con formato comercial (ítems, IVA, condiciones) y datos de IBCOL
+    if (tipo === 'factura' && x?.id && !x._nuevo) x = (await S.get('cobros', x.id).catch(() => null)) || x;
+    const docIB = (() => {
+      const E = st.emp || {}, d0 = x?.items && !Array.isArray(x.items) && x.items.lineas ? x.items : null;
+      const noIva = /no responsable|no.?iva|simplificado/i.test(E.regimen || '');
+      const condDef = [{ k: 'Garantía', v: '3 meses sobre el servicio prestado' }, { k: 'Forma de pago', v: '50% anticipo, 50% contra entrega' }, { k: 'Flete', v: 'No aplica' },
+        { k: `${E.banco || 'Banco'} Cta. ${E.tipo_cuenta || ''} No`, v: [E.numero_cuenta, E.cobro_titular || E.nombre].filter(Boolean).join(' · ') }, { k: 'Validez de la oferta', v: '30 días hábiles' }, { k: 'Tiempo de entrega', v: 'Según cronograma acordado con la entidad' }];
+      const o = { modo: d0 ? 'elaborar' : (nuevo ? 'elaborar' : 'adjuntar'), doc: d0?.doc || 'Cotización', lineas: d0?.lineas?.length ? d0.lineas.map((l) => ({ ...l })) : [{ codigo: '', descripcion: '', cantidad: 1, unitario: '', desc: 0, iva: noIva ? 0 : 19 }],
+        cond: d0?.cond ? d0.cond.map((c) => ({ ...c })) : condDef, nota: d0?.nota ?? '', atencion: d0?.atencion || '', firmar: d0?.firmar ?? true,
+        elaboro: d0?.elaboro || { nombre: E.responsable || '', cargo: E.cargo || 'Ingeniera Biomédica', email: E.email || '', telefono: [E.telefono, E.telefono2].filter(Boolean).join(' - ') }, ivaDef: noIva ? 0 : 19 };
+      const calc = (l) => { const br = (Number(l.cantidad) || 0) * (Number(l.unitario) || 0), ds = Number(l.desc) || 0, b = br - ds; return { br, ds, b, iv: Math.round(b * (Number(l.iva) || 0)) / 100 }; };
+      o.total = () => o.lineas.reduce((t, l) => { const c = calc(l); return t + c.b + c.iv; }, 0);
+      const filaL = (l, i) => `<tr data-ln="${i}">${[['codigo', 'Código', 'text', 70], ['descripcion', 'Descripción *', 'text', 230], ['cantidad', 'Cant.', 'number', 55], ['unitario', 'Vr. unitario', 'number', 95], ['desc', 'Valor desc.', 'number', 80], ['iva', 'IVA %', 'number', 50]].map(([k, ph, t, wd]) => `<td style="padding:2px"><input data-lk="${k}" type="${t}" value="${h(l[k] ?? '')}" placeholder="${ph}" aria-label="${ph}" style="width:100%;min-width:${wd}px" ${t === 'number' ? 'step="any"' : ''}></td>`).join('')}<td class="num" data-lt style="white-space:nowrap">${PDF.pesos(calc(l).b + calc(l).iv)}</td><td><button type="button" class="btn sm" data-lq="${i}" aria-label="Quitar línea">✕</button></td></tr>`;
+      o.tabla = () => `<div class="tbl-wrap"><table class="tbl" style="font-size:.82rem"><thead><tr><th>Código</th><th>Descripción</th><th>Cantidad</th><th>Vr. unitario</th><th>Valor desc.</th><th>IVA %</th><th>Vr. total</th><th></th></tr></thead><tbody>${o.lineas.map(filaL).join('')}</tbody></table></div>`;
+      o.condHTML = () => o.cond.map((c, i) => `<div class="fields" data-cn="${i}" style="grid-template-columns:1fr 2fr auto;margin-bottom:4px"><input data-ck="k" value="${h(c.k)}" aria-label="Condición" placeholder="Condición (ej. Garantía)"><input data-ck="v" value="${h(c.v)}" aria-label="Valor de la condición" placeholder="Valor"><button type="button" class="btn sm" data-cq="${i}" aria-label="Quitar condición">✕</button></div>`).join('');
+      o.html = () => `<fieldset class="field full"><legend>Documento de la factura</legend>
+        <div class="actions"> <label style="display:inline-flex;align-items:center;gap:6px;margin-right:18px;font-weight:600"><input type="radio" name="fmodo" value="elaborar" ${o.modo === 'elaborar' ? 'checked' : ''}> Elaborar en el gestor (formato con logo y datos de IBCOL)</label> <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600"><input type="radio" name="fmodo" value="adjuntar" ${o.modo === 'adjuntar' ? 'checked' : ''}> Adjuntar el PDF de la factura electrónica</label></div>
+        <div data-felab ${o.modo === 'elaborar' ? '' : 'hidden'}>
+          <div class="fields" style="margin-top:6px">${f.sel('doc_tipo', 'Tipo de documento', ['Cotización', 'Factura de venta', 'Cuenta de servicios', 'Orden de servicio'], o.doc)}${f.input('atencion', 'Atención (opcional)', o.atencion)}</div>
+          <div class="lbl" style="margin-top:8px">Ítems</div><div data-ftab>${o.tabla()}</div><div class="actions" style="margin-top:4px"><button type="button" class="btn sm" data-la>${I.mas} Línea</button><button type="button" class="btn sm" data-lcat>${I.mas} Del inventario de precios</button><span class="muted" data-ftot style="margin-left:auto;font-weight:600"></span></div>
+          <div class="lbl" style="margin-top:10px">Condiciones comerciales</div><div data-fcond>${o.condHTML()}</div><button type="button" class="btn sm" data-ca>${I.mas} Condición</button>
+          <div class="fields" style="margin-top:8px">${f.area('nota', 'Nota (opcional)', o.nota, { rows: 2, full: true })}</div>
+          <div class="fields">${f.input('el_nombre', 'Elaboró', o.elaboro.nombre)}${f.input('el_cargo', 'Cargo', o.elaboro.cargo)}${f.input('el_email', 'Correo', o.elaboro.email)}${f.input('el_tel', 'Teléfono', o.elaboro.telefono)}</div>
+           <label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" name="firmar" ${o.firmar ? 'checked' : ''}> Incluir la firma de Mi empresa</label>
+          <div class="actions" style="margin-top:6px"><button type="button" class="btn sm" data-fprev>${I.pdf} Vista previa</button></div>
+        </div></fieldset>`;
+      o.leer = (b) => {
+        o.lineas = [...b.querySelectorAll('[data-ln]')].map((tr) => Object.fromEntries([...tr.querySelectorAll('[data-lk]')].map((i) => [i.dataset.lk, i.type === 'number' ? (i.value === '' ? '' : Number(i.value)) : i.value.trim()])));
+        o.cond = [...b.querySelectorAll('[data-cn]')].map((r) => ({ k: r.querySelector('[data-ck=k]').value.trim(), v: r.querySelector('[data-ck=v]').value.trim() }));
+        const g = (n) => b.querySelector(`[name=${n}]`)?.value?.trim() || '';
+        o.doc = g('doc_tipo') || 'Cotización'; o.atencion = g('atencion'); o.nota = g('nota'); o.firmar = !!b.querySelector('[name=firmar]')?.checked;
+        o.elaboro = { nombre: g('el_nombre'), cargo: g('el_cargo'), email: g('el_email'), telefono: g('el_tel') };
+        o.modo = b.querySelector('[name=fmodo]:checked')?.value || 'adjuntar'; return o;
+      };
+      o.datos = () => ({ doc: o.doc, atencion: o.atencion, lineas: o.lineas.filter((l) => String(l.descripcion || '').trim()), cond: o.cond.filter((c) => c.k || c.v), nota: o.nota, elaboro: o.elaboro, firmar: o.firmar });
+      o.bind = (b) => {
+        const tab = b.querySelector('[data-ftab]'), cn = b.querySelector('[data-fcond]'), tt = b.querySelector('[data-ftot]'), tf = b.querySelector('[name=total]');
+        const recalc = () => { o.leer(b); b.querySelectorAll('[data-ln]').forEach((tr) => { const l = o.lineas[+tr.dataset.ln]; const c = calc(l); tr.querySelector('[data-lt]').textContent = PDF.pesos(c.b + c.iv); }); tt.textContent = `Total a pagar ${PDF.pesos(o.total())}`; if (o.modo === 'elaborar' && tf) tf.value = Math.round(o.total()); };
+        const modo = () => { o.leer(b); b.querySelector('[data-felab]').hidden = o.modo !== 'elaborar'; b.querySelector('[data-fadj]').hidden = o.modo === 'elaborar'; if (tf) tf.readOnly = o.modo === 'elaborar'; recalc(); };
+        b.querySelectorAll('[name=fmodo]').forEach((r) => { r.onchange = modo; });
+        b.querySelector('[data-felab]').addEventListener('input', recalc);
+        b.querySelector('[data-felab]').addEventListener('click', async (e) => {
+          const t = e.target.closest('button'); if (!t) return;
+          if (t.matches('[data-la]')) { o.leer(b); o.lineas.push({ codigo: '', descripcion: '', cantidad: 1, unitario: '', desc: 0, iva: o.ivaDef }); tab.innerHTML = o.tabla(); recalc(); }
+          if (t.matches('[data-lq]')) { o.leer(b); o.lineas.splice(+t.dataset.lq, 1); if (!o.lineas.length) o.lineas.push({ codigo: '', descripcion: '', cantidad: 1, unitario: '', desc: 0, iva: o.ivaDef }); tab.innerHTML = o.tabla(); recalc(); }
+          if (t.matches('[data-ca]')) { o.leer(b); o.cond.push({ k: '', v: '' }); cn.innerHTML = o.condHTML(); }
+          if (t.matches('[data-cq]')) { o.leer(b); o.cond.splice(+t.dataset.cq, 1); cn.innerHTML = o.condHTML(); }
+          if (t.matches('[data-lcat]')) {
+            const cat = await S.list('catalogo_cotizacion').catch(() => []); if (!cat.length) return toast('El inventario de precios está vacío', true);
+            const opts = []; cat.filter((c) => c.activo !== false).forEach((c) => { const nom = [c.descripcion, c.marca, c.modelo].filter(Boolean).join(' '); const met = c.valor_metrologia != null && Number(c.valor_metrologia) > 0;
+              if (Number(c.valor) > 0) opts.push({ d: met || /equipo/i.test(c.tipo || '') ? `Mantenimiento preventivo ${nom}` : nom, v: Number(c.valor), cod: c.codigo || '' });
+              if (met) opts.push({ d: `Calibración / metrología ${nom}`, v: Number(c.valor_metrologia), cod: c.codigo || '' }); });
+            modal({ titulo: 'Agregar del inventario de precios', cuerpo: `<input type="search" data-cb placeholder="Buscar…" aria-label="Buscar" style="width:100%;margin-bottom:6px"><div data-cl style="max-height:50vh;overflow:auto">${opts.map((p2, i) => `<label class="chk" data-ct="${h(p2.d.toLowerCase())}" style="display:flex;gap:8px"><input type="checkbox" data-ci="${i}"> <span style="flex:1">${h(p2.d)}</span><b>${PDF.pesos(p2.v)}</b></label>`).join('')}</div>`,
+              alAbrir: (mm) => { mm.body.querySelector('[data-cb]').oninput = (ev) => { const q = ev.target.value.toLowerCase(); mm.body.querySelectorAll('[data-ct]').forEach((l) => { l.hidden = q && !l.dataset.ct.includes(q); }); }; },
+              acciones: [{ t: 'Cancelar' }, { t: 'Agregar', cls: 'pri', fn: (mm) => { o.leer(b); o.lineas = o.lineas.filter((l) => String(l.descripcion || '').trim()); mm.body.querySelectorAll('[data-ci]:checked').forEach((c) => { const p2 = opts[+c.dataset.ci]; o.lineas.push({ codigo: p2.cod, descripcion: p2.d, cantidad: 1, unitario: p2.v, desc: 0, iva: o.ivaDef }); }); if (!o.lineas.length) o.lineas.push({ codigo: '', descripcion: '', cantidad: 1, unitario: '', desc: 0, iva: o.ivaDef }); tab.innerHTML = o.tabla(); recalc(); } }] });
+          }
+          if (t.matches('[data-fprev]')) { o.leer(b); const v = leer(b); const ent = ents.find((e2) => e2.id === v.entidad_id); if (!ent) return toast('Seleccione la entidad', true); const docP = PDF.docComercialIB({ x: { numero: v.numero, fecha: v.fecha, items: o.datos() }, ent, emp: st.emp, firma: st.firma }); UI.verPDF({ titulo: `${o.doc} ${v.numero}`, blob: docP.output('blob'), nombre: `${o.doc}_${v.numero}.pdf` }); }
+        });
+        modo();
+      };
+      return o;
+    })();
     modal({
       titulo: { cotizaciones: 'Cotización', cuenta_cobro: 'Cuenta de cobro', factura: 'Factura' }[tipo] + (nuevo ? ' nueva' : ` ${x.numero}`), size: 'wide',
       cuerpo: `<form class="form" onsubmit="return false"><div class="fields">
@@ -1503,7 +1565,7 @@
           : `${f.sel('estado', 'Estado', ['Pendiente', 'Pagada', 'Anulada'], x?.estado || 'Pendiente')}${tipo === 'factura' ? f.input('total', 'Valor total (COP) *', x?.total, { type: 'number' }) : ''}`}
         ${tipo === 'factura' ? f.area('concepto', 'Por concepto de', x?.concepto, { rows: 2 }) : tipo === 'cuenta_cobro' ? f.area('concepto', 'Texto introductorio del concepto (opcional)', x?.concepto, { rows: 2 }) + '<p class="muted field full">Cada ítem sale numerado en “Por concepto de”, por ejemplo: “Cuota correspondiente al mes de marzo del contrato No. 05-2026, con el objeto de…”.</p>' : ''}</div>
         ${tipo === 'cotizaciones' ? `<div class="fields">${f.area('descripcion', 'Objeto de la cotización (lo ve el cliente, junto con el listado, el valor total y la forma de pago) — puede modificarlo', nuevo && !x?.descripcion ? objetoDe(x?.entidad_id || entidadId) : x?.descripcion || '', { rows: 8, full: true })}<div class="field full" style="margin-top:-6px"><button type="button" class="btn sm" data-objdef>Usar el objeto por defecto</button> <span class="muted" style="font-size:.8rem">Se edita en Formatos › Cotización.</span></div></div>` : ''}
-        ${tipo !== 'factura' ? `<div class="field"><span class="lbl">Ítems${tipo === 'cotizaciones' ? ' <span class="muted" style="font-weight:400">— los valores unitarios solo los ve usted; en la cotización salen el listado, el valor total y la forma de pago</span>' : ''}</span>${tipo === 'cotizaciones' ? `<div data-invdrag></div><div style="margin-bottom:6px"><button type="button" class="btn sm" data-inv>${I.mas} Elegir varios del inventario</button></div>` : ''}${rep('items', itemsCols, x?.items || [])}<div class="muted" data-tot></div></div>` : `<div class="field"><span class="lbl">PDF de la factura electrónica</span><input type="file" accept="application/pdf" data-fact>${x?.archivo ? '<span class="muted">Ya tiene un PDF adjunto; cargue otro para reemplazarlo.</span>' : ''}</div>`}
+        ${tipo !== 'factura' ? `<div class="field"><span class="lbl">Ítems${tipo === 'cotizaciones' ? ' <span class="muted" style="font-weight:400">— los valores unitarios solo los ve usted; en la cotización salen el listado, el valor total y la forma de pago</span>' : ''}</span>${tipo === 'cotizaciones' ? `<div data-invdrag></div><div style="margin-bottom:6px"><button type="button" class="btn sm" data-inv>${I.mas} Elegir varios del inventario</button></div>` : ''}${rep('items', itemsCols, x?.items || [])}<div class="muted" data-tot></div></div>` : `${docIB.html()}<div class="field" data-fadj ${docIB.modo === 'elaborar' ? 'hidden' : ''}><span class="lbl">PDF de la factura electrónica</span><input type="file" accept="application/pdf" data-fact>${x?.archivo ? '<span class="muted">Ya tiene un PDF adjunto; cargue otro para reemplazarlo.</span>' : ''}</div>`}
         ${tipo === 'cotizaciones' ? `<fieldset><legend>Condiciones comerciales</legend><div class="fields">
           ${f.sel('forma_pago', 'Forma de pago', FORMAS_PAGO.map((o) => [o.k, o.n]), formaDe(x?.condiciones ?? st.fmt.cotizacion.condiciones).k)}
           ${f.input('cuotas', 'Número de cuotas', formaDe(x?.condiciones ?? st.fmt.cotizacion.condiciones).n || '', { type: 'number', attrs: 'min="1" max="60" step="1"' })}
@@ -1544,6 +1606,7 @@
         const calc2 = () => { calc(); if (document.activeElement !== cond) pago(); };
         m.body.addEventListener('input', calc2); m.body.addEventListener('click', () => setTimeout(calc2)); calc(); pago();
         const fa = m.body.querySelector('[data-fact]'); if (fa) fa.onchange = (e) => { archivo = e.target.files[0] || null; };
+        if (tipo === 'factura') docIB.bind(m.body);
         // agrega ítems a la tabla (si el mismo servicio ya está, suma la cantidad)
         const agregarItems = (nuevos, aviso = true) => {
           const box = m.body.querySelector('[data-rep="items"]'); const add = box.querySelector('[data-addrep]');
@@ -1590,6 +1653,12 @@
         else {
           Object.assign(o, { tipo, concepto: v.concepto });
           if (tipo === 'cuenta_cobro') { o.items = repLeer(m.body, 'items'); o.total = totalItems(o.items); }
+          else if (tipo === 'factura' && docIB.leer(m.body).modo === 'elaborar') {
+            const dd = docIB.datos(); if (!dd.lineas.length) { toast('Agregue al menos un ítem con descripción', true); return false; }
+            o.items = dd; o.total = Math.round(docIB.total()); if (!o.concepto) o.concepto = dd.lineas.map((l) => l.descripcion).join('; ').slice(0, 300);
+            const ent = ents.find((e2) => e2.id === v.entidad_id); const blobD = PDF.docComercialIB({ x: { numero: v.numero, fecha: v.fecha, items: dd }, ent, emp: st.emp, firma: st.firma }).output('blob');
+            const path = `${v.entidad_id}/general/facturas/${Date.now()}-${dd.doc.normalize("NFD").replace(/[^\w]+/g, "_")}-${v.numero.replace(/[^\w-]+/g, '_')}.pdf`; await S.upload(path, blobD); o.archivo = path;
+          }
           else { o.total = Number(v.total) || 0; if (archivo) { const path = `${v.entidad_id}/general/facturas/${Date.now()}-factura-${v.numero.replace(/[^\w-]+/g, '_')}.pdf`; await S.upload(path, archivo); o.archivo = path; } }
         }
         let numReg = null;
