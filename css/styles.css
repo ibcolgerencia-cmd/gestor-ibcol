@@ -767,3 +767,18 @@ h1 .icon-btn { vertical-align: middle; }
 .mto-fotos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
 .mto-fotos input { border: 0; border-top: 1px solid var(--line); padding: 6px 8px; font: inherit; font-size: .8rem; background: var(--surface); color: var(--ink); width: 100%; }
 .mto-fotos .icon-btn { position: absolute; top: 4px; right: 4px; background: var(--surface); }
+
+/* video corporativo en la vista de ingreso (v218) */
+.login-hero .lh-video { margin: 4px 0 2px; justify-self: start; width: min(100%, 520px); display: grid; gap: 6px; animation: lhEntra .9s .35s cubic-bezier(.2, .7, .2, 1) both; position: relative; z-index: 3; }
+.login-hero .lh-video video { width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; background: #0b3b4c; border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 18px 44px rgba(7, 90, 117, .22); display: block; object-fit: cover; }
+.login-hero .lh-video figcaption { font-size: .82rem; color: var(--hb2, #075a75); font-weight: 600; }
+@media (max-width: 820px) { .login-hero .lh-video { justify-self: stretch; width: 100%; } }
+/* pantallas anchas: el video va al centro, dentro de los anillos de la figura */
+@media (min-width: 1400px) {
+  .login-hero { --lvw: clamp(400px, calc(100vw - 1040px), 600px); }
+  .login-hero .lh-video { position: absolute; left: 572px; top: 50%; transform: translateY(-50%); width: var(--lvw); margin: 0; animation-name: lhEntraV; }
+  .login-hero .login-brand { overflow: visible; z-index: 3; }
+  .login-hero .lh-figura { right: auto; left: calc(572px + var(--lvw) / 2 - var(--lvw) * .675); width: calc(var(--lvw) * 1.35); }
+}
+@keyframes lhEntraV { from { opacity: 0; transform: translateY(calc(-50% + 18px)); } to { opacity: 1; transform: translateY(-50%); } }
+@media (min-width: 821px) and (max-width: 1399px) { .login-hero .lh-lema, .login-hero .lh-chips { display: none; } .login-hero .lh-video { width: min(100%, 460px); } }
