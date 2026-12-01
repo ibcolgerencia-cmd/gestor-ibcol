@@ -1454,6 +1454,14 @@
     });
   };
 
+  // v221 · consecutivo automático de los documentos elaborados en Facturas: COT / FV / CS / OS - AAAA - NNN
+  A.PREF_DOC = { 'Cotización': 'COT', 'Factura de venta': 'FV', 'Cuenta de servicios': 'CS', 'Orden de servicio': 'OS' };
+  A.numerosFactura = async () => { const [a, b] = await Promise.all([S.list('cobros', { tipo: 'factura' }).catch(() => []), S.list('cotizaciones').catch(() => [])]); return [...a.map((r) => ({ id: r.id, n: r.numero, t: 'cobros' })), ...b.map((r) => ({ id: r.id, n: r.numero, t: 'cotizaciones' }))]; };
+  A.consecFactura = (doc, fecha, nums) => {
+    const pre = `${A.PREF_DOC[doc] || 'DOC'}-${String(fecha || UI.hoy()).slice(0, 4)}-`;
+    const usados = nums.map((r) => String(r.n || '').trim().toUpperCase()).filter((n) => n.startsWith(pre)).map((n) => parseInt(n.slice(pre.length), 10)).filter((n) => !isNaN(n));
+    return pre + String((usados.length ? Math.max(...usados) : 0) + 1).padStart(3, '0');
+  };
   A.formComercial = async (tipo, x = null, entidadId = null) => {
     const ents = await S.list('entidades', {}, 'razon_social');
     const tabla = tipo === 'cotizaciones' ? 'cotizaciones' : 'cobros';
@@ -1461,8 +1469,10 @@
     let numero = x?.numero;
     const sugeridoCC = tipo === 'cuenta_cobro' && nuevo ? (await A.CONS.siguiente('cuenta_cobro')) : null;
     if (sugeridoCC && (!numero || x?._nuevo)) numero = sugeridoCC;
-    if (!numero) { const todos = await S.list(tabla, tabla === 'cobros' ? { tipo } : {}); numero = tipo === 'factura' ? '' : tipo === 'cuenta_cobro' ? (await A.CONS.siguiente('cuenta_cobro')) || A.consecutivoCC(todos) : A.consecutivo(todos, 'numero', `COT-${anioAct}-`); }
+    if (!numero) { const todos = await S.list(tabla, tabla === 'cobros' ? { tipo } : {}); numero = tipo === 'factura' ? '' : tipo === 'cuenta_cobro' ? (await A.CONS.siguiente('cuenta_cobro')) || A.consecutivoCC(todos) : A.consecFactura('Cotización', UI.hoy(), await A.numerosFactura()); }
     let archivo = null;
+    let numsFact = [], autoNum = null;
+    if (tipo === 'factura' && nuevo && !numero) { numsFact = await A.numerosFactura(); numero = autoNum = A.consecFactura('Cotización', UI.hoy(), numsFact); }
     if (tipo === 'cotizaciones' && x && !x._nuevo) x = { ...x, items: await A.itemsCot(x) };
     // formas de pago de la cotización: se escriben como primera línea de las condiciones comerciales
     const FORMAS_PAGO = [
@@ -1541,6 +1551,15 @@
         const pintaF = () => { const fi = o.firmaImg || st.firma; b.querySelector('[data-ffprev]').innerHTML = fi ? `<img src="${fi}" alt="Firma" style="height:38px;max-width:150px;object-fit:contain;background:#fff;border:1px solid var(--line,#ddd);border-radius:6px;padding:2px"><span class="muted" style="font-size:.8rem">${o.firmaImg ? 'Firma cambiada' : 'Firma de Mi empresa'}</span>` : '<span class="muted">Sin firma registrada</span>'; b.querySelector('[data-ffmi]').style.display = o.firmaImg ? '' : 'none'; };
         pintaF();
         b.querySelectorAll('[name=fmodo]').forEach((r) => { r.onchange = modo; });
+        if (autoNum !== null) {
+          const nIn = b.querySelector('[name=numero]'), fIn = b.querySelector('[name=fecha]'), dSel = b.querySelector('[name=doc_tipo]');
+          const ayuda = document.createElement('span'); ayuda.className = 'muted'; ayuda.style.cssText = 'font-size:.78rem;display:block;margin-top:2px'; nIn.after(ayuda);
+          const auto = () => { o.leer(b); if (o.modo !== 'elaborar') { if (nIn.value === autoNum) nIn.value = ''; autoNum = ''; ayuda.textContent = 'Escriba el número de la factura electrónica.'; return; } if (nIn.value && nIn.value !== autoNum) { ayuda.textContent = 'Número escrito a mano.'; return; } autoNum = A.consecFactura(o.doc, fIn.value, numsFact); nIn.value = autoNum; ayuda.textContent = 'Consecutivo automático (se guarda con el documento).'; };
+          nIn.addEventListener('input', () => { ayuda.textContent = nIn.value ? (nIn.value === autoNum ? 'Consecutivo automático (se guarda con el documento).' : 'Número escrito a mano.') : ''; if (!nIn.value) { autoNum = ''; auto(); } });
+          dSel?.addEventListener('change', auto); fIn?.addEventListener('change', auto); b.querySelectorAll('[name=fmodo]').forEach((r) => r.addEventListener('change', auto));
+          o.autoNumero = async () => { if (!autoNum || nIn.value !== autoNum) return nIn.value; numsFact = await A.numerosFactura(); autoNum = A.consecFactura(o.doc, fIn.value, numsFact); nIn.value = autoNum; return autoNum; };
+          auto();
+        }
         b.querySelector('[data-felab]').addEventListener('input', recalc);
         b.querySelector('[data-felab]').addEventListener('click', async (e) => {
           const t = e.target.closest('button'); if (!t) return;
@@ -1649,7 +1668,9 @@
       },
       acciones: [{ t: 'Cancelar' }, { t: 'Guardar', cls: 'pri', fn: async (m) => {
         const v = leer(m.body); if (!v.entidad_id) { toast('Seleccione la entidad', true); return false; }
+        if (tipo === 'factura' && nuevo && docIB.autoNumero) v.numero = await docIB.autoNumero();
         if (!v.numero) { toast('Escriba el número', true); return false; }
+        if (tipo === 'factura') { const dup = (await S.list('cobros', { tipo: 'factura' })).find((r) => String(r.numero || '').trim().toUpperCase() === v.numero.trim().toUpperCase() && r.id !== x?.id); if (dup) { toast(`El número ${v.numero} ya está registrado en Facturas`, true); return false; } }
         const o = { entidad_id: v.entidad_id, numero: v.numero, fecha: v.fecha, estado: v.estado };
         let itemsCot = null;
         if (tipo === 'cotizaciones') {
