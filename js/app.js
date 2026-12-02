@@ -133,7 +133,7 @@ window.APP = (() => {
     st.emp = { ...CAT.EMPRESA, ...(e?.datos || {}) }; st.firma = e?.firma || null;
     const fm = await S.list('formatos');
     st.fmt = JSON.parse(JSON.stringify(CAT.FORMATOS));
-    fm.forEach((x) => { st.fmt[x.clave] = { ...(CAT.FORMATOS[x.clave] || {}), ...(x.datos || {}) }; });
+    fm.forEach((x) => { if (x && x.clave) st.fmt[x.clave] = { ...(CAT.FORMATOS[x.clave] || {}), ...(x.datos || {}) }; });
   };
 
   let tInact;
