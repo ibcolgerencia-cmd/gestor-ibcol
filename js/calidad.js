@@ -67,7 +67,7 @@
   A.GUIAS_CALIDAD = GUIAS;
   A.verGuiaCalidad = (k = 'ingreso') => {
     if (!GUIAS.some((g) => g[0] === k)) k = 'ingreso';
-    const src = (x) => `media/guias/guia-${x}.mp4?v=223`;
+    const src = (x) => `media/guias/guia-${x}.mp4?v=224`;
     modal({ titulo: 'Video guía · portal del área de calidad', size: 'wide',
       cuerpo: `<div style="display:grid;gap:10px"><div class="actions" style="flex-wrap:wrap;gap:6px">${GUIAS.map(([g, t]) => `<button type="button" class="btn sm ${g === k ? 'pri' : ''}" data-gv="${g}">${h(t)}</button>`).join('')}</div>
         <video data-gvid controls autoplay playsinline preload="metadata" src="${src(k)}" style="width:100%;max-height:62vh;aspect-ratio:16/9;border-radius:12px;background:#0b3b4c"></video>
