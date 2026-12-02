@@ -85,7 +85,7 @@ window.APP = (() => {
       </div>
       <section class="login-form">
         <form id="fLogin" novalidate>
-          ${portal ? `<div style="display:grid;gap:4px"><span class="eyebrow">Portal del área de calidad${portal.nombre ? ' · ' + h(portal.nombre) : ''}</span><h2>Documentos de calidad</h2><span class="muted" style="font-size:.88rem">Ingrese con el usuario y la contraseña de calidad o auxiliar. Este acceso solo permite diligenciar los documentos asignados (limpieza y desinfección, reporte de daño, control de glucometría).</span></div>` : '<div class="lh-tit"><span class="eyebrow">Acceso seguro</span><h2>Ingresar al gestor</h2></div>'}
+          ${portal ? `<div style="display:grid;gap:4px"><span class="eyebrow">Portal del área de calidad${portal.nombre ? ' · ' + h(portal.nombre) : ''}</span><h2>Documentos de calidad</h2><span class="muted" style="font-size:.88rem">Ingrese con el usuario y la contraseña de calidad o auxiliar. Este acceso solo permite diligenciar los documentos asignados (limpieza y desinfección, reporte de daño, glucometría, temperatura y humedad, esterilización y eventos adversos).</span><button type="button" class="btn sm" data-guia-ingreso style="justify-self:start;margin-top:4px">▶ Video guía: cómo ingresar y diligenciar</button></div>` : '<div class="lh-tit"><span class="eyebrow">Acceso seguro</span><h2>Ingresar al gestor</h2></div>'}
           ${f.input('usuario', 'Usuario o correo', '', { req: true, attrs: 'autocomplete="username" autocapitalize="none"' })}
           ${f.input('clave', 'Contraseña', '', { type: 'password', req: true, attrs: 'autocomplete="current-password"' })}
           <div class="err" id="lErr">${h(msg)}</div>
@@ -110,6 +110,7 @@ window.APP = (() => {
       catch (e) { const o = intentos(); o.n = (o.n || 0) + 1; o.t = Date.now(); guardarInt(o); document.getElementById('lErr').textContent = e.message + (o.n >= 3 && o.n < 5 ? ` (intento ${o.n} de 5)` : ''); b.disabled = false; b.textContent = 'Ingresar'; }
     };
     fm.onsubmit = (e) => { e.preventDefault(); const d = leer(fm); if (!d.usuario || !d.clave) { document.getElementById('lErr').textContent = 'Escriba usuario y contraseña'; return; } ir(d.usuario, d.clave); };
+    fm.querySelector('[data-guia-ingreso]')?.addEventListener('click', () => A.verGuiaCalidad?.('ingreso'));
     fm.querySelectorAll('[data-demo]').forEach((b) => (b.onclick = () => { const [u, c] = b.dataset.demo.split('|'); ir(u, c); }));
   }
 

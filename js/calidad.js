@@ -47,8 +47,10 @@
         ${docs.includes('glucometro') ? `<button class="btn ${st.calTab === 'glucometro' ? 'pri' : ''}" data-cal-tab="glucometro" role="tab" aria-selected="${st.calTab === 'glucometro'}">${I.check || ''} Control calidad glucómetro</button>` : ''}
         ${docs.includes('temperatura') ? `<button class="btn ${st.calTab === 'temperatura' ? 'pri' : ''}" data-cal-tab="temperatura" role="tab" aria-selected="${st.calTab === 'temperatura'}">${I.check || ''} Temperatura y humedad</button>` : ''}
         ${docs.includes('esterilizacion') ? `<button class="btn ${st.calTab === 'esterilizacion' ? 'pri' : ''}" data-cal-tab="esterilizacion" role="tab" aria-selected="${st.calTab === 'esterilizacion'}">${I.check || ''} Control de esterilización</button>` : ''}
-        ${docs.includes('evento') ? `<button class="btn ${st.calTab === 'evento' ? 'pri' : ''}" data-cal-tab="evento" role="tab" aria-selected="${st.calTab === 'evento'}">${I.alerta} Reporte de eventos adversos</button>` : ''}</div>
+        ${docs.includes('evento') ? `<button class="btn ${st.calTab === 'evento' ? 'pri' : ''}" data-cal-tab="evento" role="tab" aria-selected="${st.calTab === 'evento'}">${I.alerta} Reporte de eventos adversos</button>` : ''}
+        <button class="btn" data-cal-guia style="margin-left:auto;border-color:#17b3d6;color:#075a75" title="Video con voz que explica paso a paso cómo diligenciar este formato">▶ Video guía</button></div>
       <div data-cal-cuerpo></div>`;
+    c.querySelector('[data-cal-guia]').onclick = () => A.verGuiaCalidad(st.calTab);
     c.querySelectorAll('[data-cal-tab]').forEach((b) => (b.onclick = () => { st.calTab = b.dataset.calTab; A.recargar(); }));
     const cu = c.querySelector('[data-cal-cuerpo]');
     if (st.calTab === 'limpieza') await A.G.limpieza(cu, { ent, sede });
@@ -57,6 +59,21 @@
     else if (st.calTab === 'esterilizacion') await A.G.esterilizacion(cu, { ent, sede });
     else if (st.calTab === 'evento') await A.G.eventosCalidad(cu, { ent, sede });
     else { cu.innerHTML = '<section class="panel" data-reportes></section>'; await A.panelReportes(cu.querySelector('[data-reportes]'), { entidadId: ent.id, sede }); }
+  };
+
+  // ---------------------------------------------------------------- videos guía con voz (v223): uno por formato + guía completa
+  const GUIAS = [['ingreso', 'Cómo ingresar al portal'], ['limpieza', 'Lista de chequeo limpieza y desinfección'], ['dano', 'Reporte de daño de equipos'], ['glucometro', 'Control calidad glucómetro'],
+    ['temperatura', 'Temperatura y humedad'], ['esterilizacion', 'Control de esterilización'], ['evento', 'Reporte de eventos adversos'], ['completa', 'Guía completa (todos los formatos)']];
+  A.GUIAS_CALIDAD = GUIAS;
+  A.verGuiaCalidad = (k = 'ingreso') => {
+    if (!GUIAS.some((g) => g[0] === k)) k = 'ingreso';
+    const src = (x) => `media/guias/guia-${x}.mp4?v=223`;
+    modal({ titulo: 'Video guía · portal del área de calidad', size: 'wide',
+      cuerpo: `<div style="display:grid;gap:10px"><div class="actions" style="flex-wrap:wrap;gap:6px">${GUIAS.map(([g, t]) => `<button type="button" class="btn sm ${g === k ? 'pri' : ''}" data-gv="${g}">${h(t)}</button>`).join('')}</div>
+        <video data-gvid controls autoplay playsinline preload="metadata" src="${src(k)}" style="width:100%;max-height:62vh;aspect-ratio:16/9;border-radius:12px;background:#0b3b4c"></video>
+        <span class="muted" style="font-size:.82rem">Video con voz que explica, paso a paso, cómo ingresar y diligenciar cada formato. Los datos que aparecen son de ejemplo.</span></div>`,
+      alAbrir: (m) => { const v = m.body.querySelector('[data-gvid]'); m.body.querySelectorAll('[data-gv]').forEach((b) => (b.onclick = () => { m.body.querySelectorAll('[data-gv]').forEach((x) => x.classList.toggle('pri', x === b)); v.src = src(b.dataset.gv); v.play().catch(() => {}); })); },
+      acciones: [{ t: 'Cerrar' }] });
   };
 
   // ---------------------------------------------------------------- crear usuario de calidad (propietario)
