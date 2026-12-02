@@ -29,7 +29,7 @@
     root.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== b.dataset.tab; });
   });
 
-  const firmaBtn = (nombre, actual) => `<div class="field"><span class="lbl">${nombre}</span><div class="sig-prev" data-sigprev>${actual ? `<img src="${actual}" alt="Firma">` : '<span class="muted">Sin firma</span>'}</div><button type="button" class="btn sm" data-sig>${I.firma} Capturar firma</button></div>`;
+  const firmaBtn = (nombre, actual) => `<div class="field"><span class="lbl">${nombre}</span><div class="sig-prev" data-sigprev>${actual ? `<img src="${actual}" alt="Firma">` : '<span class="muted">Sin firma</span>'}</div><button type="button" class="btn sm" data-sig>${I.firma} Firmar o subir imagen</button></div>`;
   const firmaBind = (root, get, set, opts = {}) => root.querySelectorAll('[data-sig]').forEach((b, i) => {
     b.onclick = async () => { const d = await UI.pedirFirma({ titulo: opts.titulos?.[i] || 'Firma', actual: opts.actual?.[i] }); if (d) { set(i, d); b.previousElementSibling.innerHTML = `<img src="${d}" alt="Firma">`; } };
   });
@@ -975,8 +975,12 @@
   // ------------------------------------------------------------ Actas (carpeta)
   A.G.acta = async (el, { ent, eq }, tipo) => {
     el.innerHTML = `<section class="panel"><header><h2>${tipo === 'baja' ? 'Acta de baja' : 'Acta de entrega'} <span class="muted mono" style="font-size:.85rem">${h(st.fmt['acta_' + tipo].codigo)}</span></h2>${esProp() ? `<button class="btn pri" data-act="acta">${I.mas} Generar acta</button>` : ''}</header>
-      <p class="muted">${tipo === 'baja' ? 'Genera el acta en el formato IBCOL. Los equipos incluidos quedan en estado “Dado de baja” y el acta se guarda en la carpeta “9. Acta baja” de cada uno.' : 'Genera el acta de entrega en el formato IBCOL y la guarda en la carpeta “10. Acta entrega” de cada equipo incluido.'}</p></section>`;
-    A.acts({ acta: () => A.formActaEq({ ent, eq, tipo }) });
+      <p class="muted">${tipo === 'baja' ? 'Genera el acta en el formato IBCOL. Los equipos incluidos quedan en estado “Dado de baja” y el acta se guarda en la carpeta “9. Acta baja” de cada uno.' : 'Genera el acta de entrega en el formato IBCOL y la guarda en la carpeta “10. Acta entrega” de cada equipo incluido.'}</p><div data-actas-gen></div></section>`;
+    const gen = eq ? (await S.list('documentos', { entidad_id: ent.id, carpeta: 'acta_' + tipo, equipo_id: eq.id })).filter((d) => d.firma_info?.acta || /^Acta de (baja|entrega) No\./i.test(d.nombre)) : [];
+    if (gen.length) el.querySelector('[data-actas-gen]').innerHTML = `<h3 style="font-size:.95rem;margin:10px 0 6px">Actas generadas en el gestor</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Acta</th><th>Quien recibe</th><th>Firma de quien recibe</th><th></th></tr></thead><tbody>${gen.map((d) => { const a = d.firma_info?.acta || {};
+      return `<tr><td>${h(d.nombre.replace(/\.pdf$/i, ''))}</td><td>${h([a.recibe_nombre, a.recibe_cargo].filter(Boolean).join(' · ') || '—')}</td><td>${a.firma_recibe ? '<span class="pill ok">Firmada</span>' : '<span class="pill warn">Sin firma</span>'}</td>
+        <td>${esProp() ? `<button class="btn sm" data-act="actaEdit" data-id="${d.id}">${I.edit} Modificar / firmar</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+    A.acts({ acta: () => A.formActaEq({ ent, eq, tipo }), actaEdit: (d) => A.formActaEq({ ent, eq, tipo, doc: gen.find((x) => x.id === d.id) }) });
   };
 
   // ------------------------------------------------------------ Tecnovigilancia
@@ -1384,29 +1388,56 @@
 
   // ------------------------------------------------------------ Actas
   // (A.formActa es el acta de comité FAR-013 en comites.js)
-  A.formActaEq = async ({ ent, eq, tipo }) => {
+  A.formActaEq = async ({ ent, eq, tipo, doc = null }) => {
     const [eqs, docs] = await Promise.all([S.list('equipos', { entidad_id: ent.id }, 'codigo_inv'), S.list('documentos', { entidad_id: ent.id, carpeta: 'acta_' + tipo })]);
-    const numero = (await A.CONS.siguiente('actas')) || String(new Set(docs.map((d) => d.nombre)).size + 1).padStart(4, '0');
-    let fRecibe = null;
+    // v226 · modificar un acta ya generada: mismos documentos (uno por equipo del acta), se vuelve a generar el PDF y se guarda la versión anterior
+    const hermanos = doc ? docs.filter((d) => d.nombre === doc.nombre) : [];
+    const a0 = doc ? (doc.firma_info?.acta || {}) : {};
+    const MOTIVO = 'Este equipo biomédico no está apto para seguir funcionando, por tanto, se debe sacar del servicio y reemplazarlo por otro de mejores o iguales condiciones.';
+    const numero = doc ? (a0.numero || (doc.nombre.match(/No\.\s*([\w-]+)/i) || [])[1] || '') : (await A.CONS.siguiente('actas')) || String(new Set(docs.map((d) => d.nombre)).size + 1).padStart(4, '0');
+    const idsSel = doc ? (a0.equipos?.length ? a0.equipos : hermanos.map((d) => d.equipo_id)) : eq ? [eq.id] : [];
+    let fRecibe = a0.firma_recibe || null;
     modal({
-      titulo: tipo === 'baja' ? 'Generar acta de baja' : 'Generar acta de entrega', size: 'wide',
-      cuerpo: `<form class="form" onsubmit="return false"><div class="fields">${f.input('numero', 'Acta No.', numero)}${f.input('fecha', 'Fecha', UI.hoy(), { type: 'date' })}
-        ${tipo === 'entrega' ? f.input('servicio', 'Servicio que recibe', '') : ''}${f.input('recibe_nombre', 'Recibe: nombre', ent.representante || '')}${f.input('recibe_cargo', 'Recibe: cargo', '')}</div>
-        ${f.checks('equipos', 'Equipos incluidos en el acta', eqs.filter((e) => e.estado !== 'Dado de baja' || e.id === eq?.id).map((e) => `${e.codigo_inv} · ${e.nombre}`), eq ? [`${eq.codigo_inv} · ${eq.nombre}`] : [])}
-        ${tipo === 'baja' ? f.area('motivo', 'Motivo de la baja', 'Este equipo biomédico no está apto para seguir funcionando, por tanto, se debe sacar del servicio y reemplazarlo por otro de mejores o iguales condiciones.', { rows: 3 }) : ''}
-        ${f.area('observaciones', 'Observaciones (opcional · se imprimen en el acta)', '', { rows: 3, ph: 'Ej.: el equipo se entrega con su cargador y manual; se retira para disposición final…' })}
-        <div class="grid2">${firmaBtn('Firma de quien recibe (opcional)', null)}</div></form>`,
-      alAbrir: (mm) => firmaBind(mm.body, null, (i, dd) => { fRecibe = dd; }, { titulos: ['Firma de quien recibe'] }),
-      acciones: [{ t: 'Cancelar' }, { t: 'Generar y guardar', cls: 'pri', fn: async (mm) => {
+      titulo: doc ? `Modificar ${tipo === 'baja' ? 'acta de baja' : 'acta de entrega'} No. ${numero}` : tipo === 'baja' ? 'Generar acta de baja' : 'Generar acta de entrega', size: 'wide',
+      cuerpo: `<form class="form" onsubmit="return false">${doc ? `<p class="muted" style="font-size:.85rem;margin:0 0 8px">Se vuelve a generar el PDF del acta con los cambios y la firma, en la carpeta de ${hermanos.length} equipo(s). La versión anterior queda guardada en el historial del documento.</p>` : ''}<div class="fields">${f.input('numero', 'Acta No.', numero, doc ? { attrs: 'readonly' } : {})}${f.input('fecha', 'Fecha', a0.fecha || doc?.fecha_documento || UI.hoy(), { type: 'date' })}
+        ${tipo === 'entrega' ? f.input('servicio', 'Servicio que recibe', a0.servicio || '') : ''}${f.input('recibe_nombre', 'Recibe: nombre', doc ? a0.recibe_nombre ?? ent.representante ?? '' : ent.representante || '')}${f.input('recibe_cargo', 'Recibe: cargo', a0.recibe_cargo || '')}</div>
+        ${f.checks('equipos', 'Equipos incluidos en el acta', eqs.filter((e) => e.estado !== 'Dado de baja' || idsSel.includes(e.id)).map((e) => `${e.codigo_inv} · ${e.nombre}`), eqs.filter((e) => idsSel.includes(e.id)).map((e) => `${e.codigo_inv} · ${e.nombre}`))}
+        ${tipo === 'baja' ? f.area('motivo', 'Motivo de la baja (por qué se da de baja)', a0.motivo || MOTIVO, { rows: 4 }) : ''}
+        ${f.area('observaciones', 'Observaciones (opcional · se imprimen en el acta)', a0.observaciones || '', { rows: 3, ph: 'Ej.: el equipo se entrega con su cargador y manual; se retira para disposición final…' })}
+        <div class="grid2">${firmaBtn('Firma de quien recibe (dibujar en pantalla o subir la imagen)', fRecibe)}</div></form>`,
+      alAbrir: (mm) => firmaBind(mm.body, null, (i, dd) => { fRecibe = dd; }, { titulos: ['Firma de quien recibe'], actual: [fRecibe] }),
+      acciones: [{ t: 'Cancelar' }, { t: doc ? 'Guardar cambios' : 'Generar y guardar', cls: 'pri', fn: async (mm) => {
         const v = leer(mm.body); const sel = eqs.filter((e) => v.equipos.includes(`${e.codigo_inv} · ${e.nombre}`));
         if (!sel.length) { toast('Seleccione al menos un equipo', true); return false; }
+        const datosActa = () => ({ tipo, numero: v.numero, fecha: v.fecha, servicio: v.servicio || '', recibe_nombre: v.recibe_nombre || '', recibe_cargo: v.recibe_cargo || '', motivo: v.motivo || '', observaciones: v.observaciones || '', equipos: sel.map((e) => e.id), firma_recibe: fRecibe || null });
+        if (doc) {
+          v.numero = numero;
+          const blob = await FMT.acta({ tipo, a: { ...v, equipos: sel, firma_recibe: fRecibe }, ent, firma: typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : undefined });
+          const fi = { ...(doc.firma_info || {}), acta: datosActa(), modificado: { por: st.perfil?.usuario, fecha: new Date().toISOString() } };
+          for (const e of sel) {
+            const d = hermanos.find((x) => x.equipo_id === e.id);
+            if (d) {
+              const path = `${ent.id}/${e.id}/acta_${tipo}/${Date.now()}-${String(doc.nombre).replace(/[^\w.-]+/g, '_')}`; await S.upload(path, blob);
+              await S.update('documentos', d.id, { archivo: path, tamano: blob.size, fecha_documento: v.fecha, firmado: true, firma_info: fi, versiones: [...(d.versiones || []), { archivo: d.archivo, fecha: d.updated_at || d.created_at }] });
+            } else {
+              const nd = await A.guardarPDF({ blob, nombre: doc.nombre, entidad_id: ent.id, equipo_id: e.id, carpeta: 'acta_' + tipo });
+              if (nd?.id) await S.update('documentos', nd.id, { firma_info: fi });
+            }
+            if (tipo === 'baja' && e.estado !== 'Dado de baja') await S.update('equipos', e.id, { estado: 'Dado de baja' });
+          }
+          S.log('MODIFICA', 'documentos', doc.id, `Acta de ${tipo} No. ${numero}${fRecibe ? ' · con firma de quien recibe' : ''}`);
+          toast('Acta actualizada'); A.recargar(); UI.verPDF({ titulo: doc.nombre, blob, nombre: doc.nombre });
+          return;
+        }
         const numReg = await A.CONS.registrar({ serie: 'actas', numero: v.numero, sugerido: numero, entidad_id: ent.id, equipo_id: sel.length === 1 ? sel[0].id : null, fecha: v.fecha,
           observacion: `Acta de ${tipo} · ${sel.map((e) => `${e.nombre} ${e.codigo_inv}`).join(', ').slice(0, 200)}` });
         v.numero = numReg.numero;
         const blob = await FMT.acta({ tipo, a: { ...v, equipos: sel, firma_recibe: fRecibe }, ent, firma: typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : undefined });
         const nombre = `Acta de ${tipo} No. ${v.numero} - ${UI.fecha(v.fecha)}.pdf`;
+        const fiNuevo = { acta: { ...datosActa(), numero: v.numero } };
         for (const e of sel) {
-          await A.guardarPDF({ blob, nombre, entidad_id: ent.id, equipo_id: e.id, carpeta: 'acta_' + tipo });
+          const nd = await A.guardarPDF({ blob, nombre, entidad_id: ent.id, equipo_id: e.id, carpeta: 'acta_' + tipo });
+          if (nd?.id) await S.update('documentos', nd.id, { firma_info: fiNuevo }).catch(() => {});
           if (tipo === 'baja') await S.update('equipos', e.id, { estado: 'Dado de baja' });
         }
         toast(`Acta guardada en la carpeta de ${sel.length} equipo(s)`); A.recargar();
