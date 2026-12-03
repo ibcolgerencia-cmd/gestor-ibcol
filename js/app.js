@@ -220,6 +220,62 @@ window.APP = (() => {
     if (vista === 'areas') st.areasParams = params;
   }
   A.recargar = render;
+
+  // v231 · firma en el celular de quien recibe (firma.html + supabase/firma_remota.sql)
+  A.firmaCelular = async (d, b, alTerminar) => {
+    let previas = []; try { previas = await S.list('firmas_remotas', { documento_id: d.id }); } catch (e) { if (/firmas_remotas|schema cache|does not exist/i.test(e.message || '')) { toast('Falta ejecutar supabase/firma_remota.sql en Supabase', true); return; } }
+    const ent = d.entidad_id ? await S.get('entidades', d.entidad_id).catch(() => null) : null;
+    UI.verPDF({ titulo: `Firma en el celular · ${d.nombre}`, blob: b, nombre: d.nombre, enviar: false, firmarTxt: 'Ubicar firma de quien recibe', firmarAyuda: 'Toque en la página el lugar donde debe ir la firma (por ejemplo, en «Recibe conforme»)',
+      extras: previas.length ? [{ t: `Enlaces (${previas.length})`, fn: () => { A.listaFirmasCel(d, previas); return false; } }] : [],
+      firmar: async (pos) => new Promise((ok) => {
+        modal({ titulo: 'Enviar para firmar en el celular', size: 'sm',
+          cuerpo: `<form class="form" onsubmit="return false"><p class="muted" style="margin:0 0 8px">Se crea un enlace para que la persona vea el documento y firme con el dedo en su celular. La firma se pondrá en el lugar que marcó.</p>
+            ${f.input('para', 'Nombre de quien firma (opcional)', '')}${f.input('cel', 'Celular para enviar por WhatsApp (opcional)', '', { type: 'tel' })}${f.sel('dias', 'El enlace vence en', [['1', '1 día'], ['3', '3 días'], ['7', '7 días']], '7')}</form>`,
+          acciones: [{ t: 'Cancelar', fn: () => ok(false) }, { t: 'Crear enlace', cls: 'pri', fn: async (mm) => {
+            const v = leer(mm.body); const dias = +v.dias || 7;
+            const tk = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
+            const url_pdf = await S.enlace(d.archivo, dias * 86400, d.nombre).catch(() => null);
+            await S.insert('firmas_remotas', { token: tk, documento_id: d.id, entidad_id: d.entidad_id, nombre_doc: d.nombre, url_pdf, pos, para: v.para || null, creado_por: st.perfil?.usuario, expira: new Date(Date.now() + dias * 86400000).toISOString() });
+            S.log('ENVIO', 'documentos', d.id, `Enlace de firma en el celular${v.para ? ' para ' + v.para : ''}`);
+            const link = new URL(`firma.html?t=${tk}`, location.href).href;
+            const texto = `Hola${v.para ? ' ' + v.para.split(' ')[0] : ''}, IBCOL le envía el documento «${d.nombre.replace(/\.pdf$/i, '')}»${ent ? ' de ' + ent.razon_social : ''} para su revisión y firma como recibe conforme. Ábralo aquí y firme desde su celular: ${link}`;
+            const tel = String(v.cel || '').replace(/\D/g, ''); const wa = `https://wa.me/${tel ? (tel.length === 10 ? '57' + tel : tel) : ''}?text=${encodeURIComponent(texto)}`;
+            modal({ titulo: 'Enlace de firma listo', size: 'sm', cuerpo: `<p>Envíe este enlace a quien debe firmar. Vence en ${dias} día(s).</p><input class="input" readonly value="${h(link)}" style="width:100%;font-size:.85rem" onclick="this.select()">
+              <p class="muted" style="font-size:.85rem;margin-top:8px">Cuando la persona firme, la firma se pone sola en el PDF la próxima vez que usted abra el Panel de control (o con «Aplicar firmas recibidas»), y la versión anterior queda en el historial.</p>`,
+              acciones: [{ t: 'Copiar enlace', fn: () => { navigator.clipboard?.writeText(link); toast('Enlace copiado'); return false; } }, { t: 'Enviar por WhatsApp', cls: 'pri', fn: () => { window.open(wa, '_blank', 'noopener'); return false; } }] });
+            ok(true);
+          } }] });
+      }) });
+  };
+  A.listaFirmasCel = (d, l) => {
+    const est = (x) => x.aplicado ? '<span class="pill ok">Firmado y aplicado</span>' : x.estado === 'firmado' ? '<span class="pill warn">Firmado · por aplicar</span>' : new Date(x.expira) < new Date() ? '<span class="pill">Vencido</span>' : '<span class="pill">Pendiente</span>';
+    modal({ titulo: `Firmas en el celular · ${d.nombre}`, size: 'wide', cuerpo: `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Creado</th><th>Para</th><th>Estado</th><th>Firmó</th><th></th></tr></thead><tbody>${l.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((x) => `<tr><td>${h(new Date(x.created_at).toLocaleString('es-CO'))}</td><td>${h(x.para || '—')}</td><td>${est(x)}</td><td>${h([x.firmante?.nombre, x.firmante?.cargo].filter(Boolean).join(' · ') || '—')}</td>
+      <td>${x.estado === 'pendiente' ? `<button class="btn sm" data-cp="${h(x.token)}">Copiar enlace</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`,
+      alAbrir: (mm) => mm.body.querySelectorAll('[data-cp]').forEach((b) => (b.onclick = () => { navigator.clipboard?.writeText(new URL(`firma.html?t=${b.dataset.cp}`, location.href).href); toast('Enlace copiado'); })),
+      acciones: [{ t: 'Aplicar firmas recibidas', fn: async () => { const n = await A.aplicarFirmasCel(true); if (!n) toast('No hay firmas nuevas por aplicar'); } }, { t: 'Cerrar', cls: 'pri' }] });
+  };
+  let aplicandoFirmas = false;
+  A.aplicarFirmasCel = async (avisar = false) => {
+    if (aplicandoFirmas || !esProp()) return 0; aplicandoFirmas = true; let n = 0;
+    try {
+      let l = []; try { l = (await S.list('firmas_remotas', { estado: 'firmado' })).filter((x) => !x.aplicado && x.firma); } catch { return 0; }
+      for (const x of l) {
+        try {
+          const d = await S.get('documentos', x.documento_id); if (!d) { await S.update('firmas_remotas', x.id, { aplicado: true }); continue; }
+          const b = await S.fileBlob(d.archivo);
+          const fh = new Date(x.firmado_at || Date.now()).toLocaleString('es-CO');
+          const nb = await PDF.firmarPDF(b, x.firma, { ...x.pos, nombre: x.firmante?.nombre || '', detalle: [x.firmante?.cargo, x.firmante?.cedula ? 'C.C. ' + x.firmante.cedula : '', `Firmado ${fh} (celular)`].filter(Boolean).join(' · ') });
+          const path = d.archivo.replace(/(\.pdf)?$/i, `-recibe-${Date.now()}.pdf`);
+          await S.upload(path, nb);
+          await S.update('documentos', d.id, { archivo: path, tamano: nb.size, firmado: true, firma_info: { ...(d.firma_info || {}), recibe: { ...x.firmante, fecha: x.firmado_at, via: 'celular' } }, versiones: [...(d.versiones || []), { archivo: d.archivo, fecha: d.updated_at || d.created_at }] });
+          await S.update('firmas_remotas', x.id, { aplicado: true });
+          S.log('FIRMA', 'documentos', d.id, `Firma de quien recibe (celular): ${x.firmante?.nombre || ''}`); n++;
+        } catch (e) { console.warn('firma celular', e); }
+      }
+      if (n) { toast(`${n} documento(s) firmado(s) desde el celular quedaron con la firma de quien recibe`); if (avisar !== 'silencio') render(); }
+    } finally { aplicandoFirmas = false; }
+    return n;
+  };
   A.atras = () => { if (st.pila.length > 1) { st.pila.pop(); render(); } };
   A.acts = (o) => Object.assign(st.acts, o);
 
@@ -368,6 +424,7 @@ window.APP = (() => {
         <div class="tbl-wrap"><table class="tbl"><tbody>${aud.slice(0, 8).map((a) => `<tr><td class="muted num" style="white-space:nowrap">${UI.fechaHora(a.fecha)}</td><td><b>${h(a.usuario || '')}</b></td><td>${A.accionTxt(a)}</td></tr>`).join('') || '<tr><td class="empty">Sin actividad.</td></tr>'}</tbody></table></div></section>`;
     A.panelReportes?.(content().querySelector('[data-reportes]'));
     A.TV?.panelAlertasAuto?.(content().querySelector('[data-alauto]'));
+    if (esProp()) A.aplicarFirmasCel?.().catch(() => {});
     A.panelPortales?.(content().querySelector('[data-portales]'));
     A.acts({ rotulos: () => A.rotulos(), escanearP: () => A.escanear(), abrirEq: (d) => go('equipo', { id: d.id }), abrirEnt: (d) => go('entidad', { id: d.id }), nuevaEnt: () => A.formEntidad(), verAud: () => go('auditoria', {}, true) });
   };
@@ -840,7 +897,7 @@ window.APP = (() => {
             ${d.fecha_vencimiento ? `<span class="pill ${dv < 0 ? 'bad' : dv <= 30 ? 'warn' : 'ok'}">Vence ${UI.fecha(d.fecha_vencimiento)}</span>` : ''}${d.firmado ? '<span class="pill ok">Firmado</span>' : ''}${sede && d._general && !d.equipo_id ? '<span class="pill">Toda la entidad</span>' : ''}${esProp() && d.visible_cliente === false ? '<span class="pill">Oculto al cliente</span>' : ''}</small></div>
           <div class="tools"><button class="icon-btn" data-act="verDoc" data-id="${d.id}" aria-label="Ver">${I.ver}</button><button class="icon-btn" data-act="bajarDoc" data-id="${d.id}" aria-label="Descargar">${I.bajar}</button><button class="icon-btn" data-act="enviarDoc" data-id="${d.id}" aria-label="Enviar por WhatsApp o correo" title="Enviar por WhatsApp o correo">${I.mail}</button>
             ${esProp() && carpeta === 'inventarios' && /^(pdf|xlsx?|csv)$/.test(UI.ext(d.nombre)) ? `<button class="btn sm" data-act="usarInv" data-id="${d.id}">Crear servicios y equipos</button>` : ''}
-            ${esProp() ? `${UI.ext(d.nombre) === 'pdf' ? `<button class="icon-btn" data-act="firmarDoc" data-id="${d.id}" aria-label="Firmar">${I.firma}</button>` : ''}<button class="icon-btn" data-act="editDoc" data-id="${d.id}" aria-label="Modificar">${I.edit}</button><button class="icon-btn bad" data-act="delDoc" data-id="${d.id}" aria-label="Eliminar">${I.del}</button>` : ''}</div></div>`;
+            ${esProp() ? `${UI.ext(d.nombre) === 'pdf' ? `<button class="icon-btn" data-act="firmarDoc" data-id="${d.id}" aria-label="Firmar">${I.firma}</button><button class="icon-btn" data-act="firmaCel" data-id="${d.id}" aria-label="Enviar para firmar en el celular" title="Enviar para firmar en el celular (quien recibe)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9 15c1.2-1.6 2.2-1.6 3 0s1.8 1.6 3 0"/><path d="M11 18.5h2"/></svg></button>` : ''}<button class="icon-btn" data-act="editDoc" data-id="${d.id}" aria-label="Modificar">${I.edit}</button><button class="icon-btn bad" data-act="delDoc" data-id="${d.id}" aria-label="Eliminar">${I.del}</button>` : ''}</div></div>`;
       }).join('')}</div>` : `<div class="empty">${esProp() ? `${sel ? `La subcarpeta “${h(sel)}” está vacía.` : 'Esta carpeta aún no tiene archivos.'}` : 'Aún no hay documentos cargados en esta carpeta.'}</div>`}`;
 
     const ruta = (fl) => `${entidad_id || 'interno'}/${equipo_id || relEquipo || 'general'}/${carpeta}/${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${slug(fl.name)}`;
@@ -941,6 +998,7 @@ window.APP = (() => {
       verDoc: (dd) => verDoc(doc(dd.id)),
       enviarDoc: (dd) => { const d = doc(dd.id); A.enviarDoc({ nombre: d.nombre, archivo: d.archivo, obtenerBlob: () => blobDe(d), registro: d.id }); },
       bajarDoc: async (dd) => { const d = doc(dd.id); UI.descargar(await blobDe(d), d.nombre); S.log('DESCARGA', 'documentos', d.id, d.nombre); },
+      firmaCel: async (dd) => { const d = doc(dd.id); const b = await blobDe(d); A.firmaCelular(d, b, recargar); },
       firmarDoc: async (dd) => { const d = doc(dd.id); const b = await blobDe(d); toast('Toque “Firmar” y luego el lugar de la página donde va la firma'); UI.verPDF({ titulo: `Firmar · ${d.nombre}`, blob: b, nombre: d.nombre, firmar: (pos) => firmarDoc(d, b, pos) }); },
       delDoc: async (dd) => { const d = doc(dd.id); if (!(await confirmar(`¿Eliminar "${d.nombre}"?`))) return; await S.remove('documentos', d.id); try { await S.removeFile(d.archivo); } catch {} toast('Archivo eliminado'); recargar(); },
       editDoc: (dd) => {

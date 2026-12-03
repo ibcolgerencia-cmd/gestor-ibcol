@@ -164,13 +164,13 @@ window.UI = (() => {
   }
 
   // ------------------------------------------------------------ Visor PDF (pdf.js)
-  async function verPDF({ titulo, blob, nombre, alDescargar, firmar, extras = [], archivo = null, enviar = true }) {
+  async function verPDF({ titulo, blob, nombre, alDescargar, firmar, firmarTxt = 'Firmar', firmarAyuda = 'Toque en la página el lugar donde irá la firma', extras = [], archivo = null, enviar = true }) {
     if (window.pdfjsLib && !window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
     let modoFirma = false;
     const acciones = [...extras];
-    if (firmar) acciones.push({ t: `${I.firma} Firmar`, fn: () => { modoFirma = !modoFirma; m.body.querySelector('.viewer').classList.toggle('signing', modoFirma); if (modoFirma) toast('Toque en la página el lugar donde irá la firma'); return false; } });
+    if (firmar) acciones.push({ t: `${I.firma} ${firmarTxt}`, fn: () => { modoFirma = !modoFirma; m.body.querySelector('.viewer').classList.toggle('signing', modoFirma); if (modoFirma) toast(firmarAyuda); return false; } });
     if (enviar && window.APP?.enviarDoc) acciones.push({ t: `${I.mail} Enviar`, fn: () => { window.APP.enviarDoc({ blob, nombre: nombre || `${titulo || 'documento'}.pdf`, archivo }); return false; } });
     acciones.push({ t: `${I.bajar} Descargar`, cls: 'pri', fn: () => { descargar(blob, nombre || 'documento.pdf'); alDescargar?.(); return false; } });
     const m = modal({ titulo, size: 'wide pdfm', cuerpo: `<div class="vz-bar" role="toolbar" aria-label="Zoom del documento">
