@@ -46,6 +46,29 @@
   };
 
   // ---------------------------------------------------------------- formulario
+  // v228 · aviso por WhatsApp de cada reporte de daño (CallMeBot, desde la base de datos: supabase/whatsapp_dano.sql)
+  A.formWhatsappDano = async () => {
+    let est = null, falta = false;
+    try { est = await S.rpc('wa_config_estado', {}); } catch (e) { falta = /function|does not exist|schema cache/i.test(e.message || ''); if (!falta) { toast(e.message, true); return; } }
+    const tel = est?.telefono || '+573146872775';
+    const estado = (x) => !x ? '' : x.respuesta ? (x.respuesta.estado === 200 && !/error|invalid|not/i.test(x.respuesta.texto || '') ? `<span class="pill ok">Último envío: entregado a CallMeBot</span>` : `<span class="pill bad">Último envío: ${h(String(x.respuesta.estado || x.respuesta.error || ''))}</span> <small class="muted">${h((x.respuesta.texto || '').replace(/<[^>]+>/g, ' ').slice(0, 160))}</small>`) : x.ultimo ? '<span class="pill warn">Último envío en proceso…</span>' : '';
+    modal({ titulo: 'Avisos por WhatsApp de los reportes de daño', size: 'wide',
+      cuerpo: falta ? `<p>Para activar los avisos falta ejecutar una vez <b>supabase/whatsapp_dano.sql</b> en Supabase › SQL Editor.</p>` : `<form class="form" onsubmit="return false">
+        <p class="muted" style="margin:0 0 10px">Cada vez que alguien registre un reporte de daño (panel, carpeta de la entidad o portal de calidad) llegará un WhatsApp con la entidad, la sede y el servicio, el equipo, si quedó fuera de servicio, quién reporta con su celular y la descripción del daño.</p>
+        <ol style="margin:0 0 12px 18px;line-height:1.55;font-size:.92rem"><li>En el celular del número que recibirá los avisos, guarde el contacto <b>+34 644 71 81 99</b> (CallMeBot).</li>
+          <li>Envíele por WhatsApp este mensaje exacto: <b>I allow callmebot to send me messages</b></li>
+          <li>El bot responde «API Activated for your phone number. Your APIKEY is …». Copie ese número (apikey) y péguelo aquí.</li></ol>
+        <div class="fields">${f.input('telefono', 'Número que recibe los avisos (con +57)', tel)}${f.input('apikey', est?.con_clave ? 'Apikey (ya guardada · déjela vacía para conservarla)' : 'Apikey de CallMeBot', '', { attrs: 'autocomplete="off"' })}</div>
+        <label style="display:inline-flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="activo" ${est?.activo || !est?.con_clave ? 'checked' : ''}> Enviar un WhatsApp por cada reporte de daño nuevo</label>
+        <div style="margin-top:10px" data-wa-est>${estado(est)}</div>
+        <p class="muted" style="font-size:.8rem;margin-top:10px">CallMeBot es un servicio gratuito para avisos personales: solo envía al número que lo activó. La apikey se guarda en la base de datos y nadie la puede ver desde el gestor.</p></form>`,
+      acciones: falta ? [{ t: 'Cerrar' }] : [{ t: 'Cerrar' },
+        { t: 'Enviar prueba', fn: async (mm) => { try { await S.rpc('wa_probar', {}); toast('Prueba enviada; revise su WhatsApp en unos segundos'); setTimeout(async () => { try { const e2 = await S.rpc('wa_config_estado', {}); mm.body.querySelector('[data-wa-est]').innerHTML = estado(e2); } catch {} }, 5000); } catch (e) { toast(e.message, true); } return false; } },
+        { t: 'Guardar', cls: 'pri', fn: async (mm) => { const v = leer(mm.body); const t = String(v.telefono || '').replace(/[^\d+]/g, ''); const tel2 = t.startsWith('+') ? t : (t.length === 10 ? '+57' + t : '+' + t);
+          if (!est?.con_clave && !v.apikey) { toast('Pegue la apikey que le envió CallMeBot', true); return false; }
+          await S.rpc('wa_config_guardar', { p_telefono: tel2, p_apikey: String(v.apikey || '').trim(), p_activo: !!v.activo }); S.log('MODIFICA', 'notif_whatsapp', '1', `Avisos WhatsApp ${v.activo ? 'activos' : 'inactivos'} · ${tel2}`); toast('Avisos por WhatsApp guardados. Use «Enviar prueba» para verificar.'); return false; } }] });
+  };
+
   A.formReporteDano = async ({ entId = null, eqId = null, sede: sedeFija = null } = {}) => {
     const ents = esProp() ? await S.list('entidades', {}, 'razon_social') : [await S.get('entidades', st.perfil.entidad_id)].filter(Boolean);
     let ent = ents.find((e) => e.id === (entId || st.perfil?.entidad_id)) || (ents.length === 1 ? ents[0] : null);
@@ -150,7 +173,7 @@
       const nuevos = reps.filter((r) => r.estado === 'Nuevo').length;
       cont.innerHTML = `<header><h3>${I.alerta.replace('<svg', '<svg width="18" height="18" style="vertical-align:-3px"')} Reportes de daño de equipos ${nuevos ? `<span class="pill bad">${nuevos} nuevo${nuevos === 1 ? '' : 's'}</span>` : ''}</h3><div class="actions">
           <select data-rep-f aria-label="Filtrar reportes">${[['abiertos', 'Abiertos'], ['todos', 'Todos'], ...ESTADOS.map((x) => [x, x])].map(([v, t]) => `<option value="${v}" ${v === filtro ? 'selected' : ''}>${t}</option>`).join('')}</select>
-          <button class="btn pri" data-rep-nuevo>${I.mas} Reportar daño de un equipo</button></div></header>
+          ${esProp() ? `<button class="btn" data-rep-wa title="Avisos automáticos por WhatsApp de cada reporte de daño">WhatsApp</button>` : ''}<button class="btn pri" data-rep-nuevo>${I.mas} Reportar daño de un equipo</button></div></header>
         ${l.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Fecha</th><th>N°</th>${entidadId ? '' : '<th>Entidad</th>'}<th>Sede · servicio</th><th>Equipo</th><th>Reporta</th><th>Daño</th><th>Estado</th>${esProp() ? '<th></th>' : ''}</tr></thead><tbody>
           ${l.map((r) => { const eq = Q(r.equipo_id), c = C(r.consultorio_id); return `<tr>
             <td class="mono" style="white-space:nowrap">${h(new Date(r.created_at).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }))}</td><td class="mono">${h(r.numero || '')}</td>
@@ -163,6 +186,7 @@
               <button class="btn sm" data-rep-est="${r.id}">Estado</button><button class="btn sm" data-rep-pdf="${r.id}" title="Ver PDF">${I.pdf}</button></div></td>` : ''}
           </tr>`; }).join('')}</tbody></table></div>` : `<p class="muted">${reps.length ? 'No hay reportes con ese filtro.' : 'No hay reportes de daño. Si un equipo falla, use “Reportar daño de un equipo”.'}</p>`}`;
       cont.querySelector('[data-rep-nuevo]').onclick = () => A.formReporteDano({ entId: entidadId, sede });
+      const bwa = cont.querySelector('[data-rep-wa]'); if (bwa) bwa.onclick = () => A.formWhatsappDano();
       cont.querySelector('[data-rep-f]').onchange = (e) => { filtro = e.target.value; pintar(); };
       const R = (id) => reps.find((x) => x.id === id);
       cont.querySelectorAll('[data-rep-llevar]').forEach((b) => (b.onclick = async () => { const r = R(b.dataset.repLlevar); b.disabled = true; try { await llevarAlEquipo(r, E(r.entidad_id), C(r.consultorio_id), Q(r.equipo_id)); reps = deSede(await S.list('reportes_dano', entidadId ? { entidad_id: entidadId } : {}, '-created_at')); pintar(); } finally { b.disabled = false; } }));
