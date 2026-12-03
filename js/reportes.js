@@ -219,7 +219,7 @@
             <td><span class="pill ${r.estado === 'Nuevo' ? 'bad' : r.estado === 'En revisión' ? 'warn' : 'ok'}">${h(r.estado)}</span>${r.documento_id ? '<br><small class="muted">En la carpeta del equipo</small>' : ''}</td>
             ${esProp() ? `<td><div style="display:flex;flex-wrap:wrap;gap:4px;min-width:150px"><button class="btn sm" data-rep-llevar="${r.id}" ${eq ? '' : 'disabled'} title="Guardar el PDF del reporte en Mantenimientos correctivos del equipo">Llevar al equipo</button>
               <button class="btn sm" data-rep-mto="${r.id}" ${eq ? '' : 'disabled'} title="Crear el reporte de mantenimiento correctivo (FMB-005) con la falla ya escrita">Correctivo</button>
-              <button class="btn sm" data-rep-est="${r.id}">Estado</button><button class="btn sm" data-rep-pdf="${r.id}" title="Ver PDF">${I.pdf}</button></div></td>` : ''}
+              <button class="btn sm" data-rep-est="${r.id}">Estado</button><button class="btn sm" data-rep-pdf="${r.id}" title="Ver PDF">${I.pdf}</button><button class="btn sm" data-rep-tgs="${r.id}" title="Enviar este reporte a Telegram">Telegram</button></div></td>` : ''}
           </tr>`; }).join('')}</tbody></table></div>` : `<p class="muted">${reps.length ? 'No hay reportes con ese filtro.' : 'No hay reportes de daño. Si un equipo falla, use “Reportar daño de un equipo”.'}</p>`}`;
       cont.querySelector('[data-rep-nuevo]').onclick = () => A.formReporteDano({ entId: entidadId, sede });
       const bwa = cont.querySelector('[data-rep-wa]'); if (bwa) bwa.onclick = () => A.formWhatsappDano();
@@ -227,6 +227,7 @@
       cont.querySelector('[data-rep-f]').onchange = (e) => { filtro = e.target.value; pintar(); };
       const R = (id) => reps.find((x) => x.id === id);
       cont.querySelectorAll('[data-rep-llevar]').forEach((b) => (b.onclick = async () => { const r = R(b.dataset.repLlevar); b.disabled = true; try { await llevarAlEquipo(r, E(r.entidad_id), C(r.consultorio_id), Q(r.equipo_id)); reps = deSede(await S.list('reportes_dano', entidadId ? { entidad_id: entidadId } : {}, '-created_at')); pintar(); } finally { b.disabled = false; } }));
+      cont.querySelectorAll('[data-rep-tgs]').forEach((b) => (b.onclick = async () => { b.disabled = true; try { await S.rpc('tg_reenviar_dano', { p_id: b.dataset.repTgs }); toast('Reporte enviado a Telegram'); } catch (e) { toast(/function|schema cache/i.test(e.message) ? 'Falta ejecutar supabase/telegram_reenviar.sql en Supabase' : e.message, true); } finally { b.disabled = false; } }));
       cont.querySelectorAll('[data-rep-pdf]').forEach((b) => (b.onclick = async () => { const r = R(b.dataset.repPdf); const blob = await pdfReporte(r, E(r.entidad_id), C(r.consultorio_id), Q(r.equipo_id)); window.open(URL.createObjectURL(blob), '_blank'); }));
       cont.querySelectorAll('[data-rep-mto]').forEach((b) => (b.onclick = async () => {
         const r = R(b.dataset.repMto); const eq = Q(r.equipo_id); const consEnt = cons.filter((c) => c.entidad_id === r.entidad_id);
