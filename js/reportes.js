@@ -46,6 +46,42 @@
   };
 
   // ---------------------------------------------------------------- formulario
+  // v229 · aviso por Telegram de cada reporte de daño (bot propio de IBCOL; envío desde la base de datos: supabase/telegram_dano.sql)
+  A.formTelegramDano = async () => {
+    let est = null, falta = false;
+    try { est = await S.rpc('tg_config_estado', {}); } catch (e) { falta = /function|does not exist|schema cache/i.test(e.message || ''); if (!falta) { toast(e.message, true); return; } }
+    const resp = (x) => { if (!x) return ''; const r = x.respuesta; if (!r) return x.ultimo ? '<span class="pill warn">Último envío en proceso…</span>' : '';
+      let ok = false; try { ok = JSON.parse(r.texto || '{}').ok === true; } catch { ok = r.estado === 200; }
+      return ok ? '<span class="pill ok">Último envío: entregado</span>' : `<span class="pill bad">Último envío: error ${h(String(r.estado || ''))}</span> <small class="muted">${h(String(r.texto || r.error || '').slice(0, 160))}</small>`; };
+    const pintarEst = (mm, x) => { mm.body.querySelector('[data-tg-chat]').innerHTML = x?.chat_id ? `<span class="pill ok">Chat conectado</span> ${h(x.chat_nombre || '')} <small class="muted mono">${h(x.chat_id)}</small>` : '<span class="pill warn">Chat sin conectar</span>'; mm.body.querySelector('[data-tg-est]').innerHTML = resp(x); };
+    modal({ titulo: 'Avisos por Telegram de los reportes de daño', size: 'wide',
+      cuerpo: falta ? `<p>Para activar los avisos falta ejecutar una vez <b>supabase/telegram_dano.sql</b> en Supabase › SQL Editor.</p>` : `<form class="form" onsubmit="return false">
+        <p class="muted" style="margin:0 0 10px">Cada vez que alguien registre un reporte de daño (panel, carpeta de la entidad o portal de calidad) le llegará un mensaje de Telegram con la entidad, la sede y el servicio, el equipo, si quedó fuera de servicio, quién reporta con su celular y la descripción.</p>
+        <ol style="margin:0 0 12px 18px;line-height:1.6;font-size:.92rem">
+          <li>En Telegram (celular o computador) busque <b>@BotFather</b> (el oficial, con insignia azul) y envíele <b>/newbot</b>.</li>
+          <li>Escriba un nombre (ej. <i>Avisos IBCOL</i>) y luego un usuario que termine en <b>bot</b> (ej. <i>ibcol_avisos_bot</i>).</li>
+          <li>BotFather responde con un <b>token</b> (algo como <span class="mono">123456789:AAH…</span>). Cópielo, péguelo abajo y pulse <b>Guardar</b>.</li>
+          <li>Abra su bot nuevo en Telegram (el enlace t.me/… que le dio BotFather) y pulse <b>Iniciar</b>.</li>
+          <li>Vuelva aquí y pulse <b>Conectar mi chat</b>; después <b>Enviar prueba</b>.</li></ol>
+        <div class="fields">${f.input('token', est?.con_token ? 'Token del bot (ya guardado · déjelo vacío para conservarlo)' : 'Token del bot (de @BotFather)', '', { attrs: 'autocomplete="off"' })}</div>
+        <label style="display:inline-flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="activo" ${est?.activo || !est?.con_token ? 'checked' : ''}> Enviar un mensaje por cada reporte de daño nuevo</label>
+        <div style="margin-top:10px;display:grid;gap:6px"><div data-tg-chat></div><div data-tg-est></div></div>
+        <p class="muted" style="font-size:.8rem;margin-top:10px">El token se guarda en la base de datos y nadie lo puede ver desde el gestor. No comparta el token: quien lo tenga puede enviar mensajes con su bot.</p></form>`,
+      alAbrir: (mm) => { if (!falta) pintarEst(mm, est); },
+      acciones: falta ? [{ t: 'Cerrar' }] : [{ t: 'Cerrar' },
+        { t: 'Guardar', fn: async (mm) => { const v = leer(mm.body); if (!est?.con_token && !v.token) { toast('Pegue el token que le dio @BotFather', true); return false; }
+          if (v.token && !/^\d{5,}:[\w-]{20,}$/.test(String(v.token).trim())) { toast('El token no parece válido (debe verse como 123456789:AAH…)', true); return false; }
+          await S.rpc('tg_config_guardar', { p_token: String(v.token || '').trim(), p_activo: !!v.activo }); est = await S.rpc('tg_config_estado', {}); pintarEst(mm, est); mm.body.querySelector('[name=token]').value = '';
+          S.log('MODIFICA', 'notif_telegram', '1', `Avisos Telegram ${v.activo ? 'activos' : 'inactivos'}`); toast('Guardado. Ahora abra su bot en Telegram, pulse Iniciar y luego «Conectar mi chat».'); return false; } },
+        { t: 'Conectar mi chat', fn: async (mm) => { try { const id = await S.rpc('tg_pedir_chat', {}); let r = null;
+          for (let k = 0; k < 8; k++) { await new Promise((ok) => setTimeout(ok, 1200)); r = await S.rpc('tg_leer_chat', { p_id: id }); if (r?.estado !== 'esperando') break; }
+          if (r?.estado === 'ok') { toast(`Chat conectado: ${r.nombre || r.chat_id}`); est = await S.rpc('tg_config_estado', {}); pintarEst(mm, est); }
+          else if (r?.estado === 'sin_mensajes') toast('El bot todavía no tiene mensajes: abra su bot en Telegram, pulse Iniciar (o escríbale «hola») e intente de nuevo', true);
+          else toast(`No se pudo conectar: ${r?.detalle || r?.estado || ''}`, true); } catch (e) { toast(e.message, true); } return false; } },
+        { t: 'Enviar prueba', cls: 'pri', fn: async (mm) => { try { const id = await S.rpc('tg_probar', {}); if (!id) { toast('Primero guarde el token y conecte su chat', true); return false; } toast('Prueba enviada; revise Telegram');
+          setTimeout(async () => { try { est = await S.rpc('tg_config_estado', {}); pintarEst(mm, est); } catch {} }, 3500); } catch (e) { toast(e.message, true); } return false; } }] });
+  };
+
   // v228 · aviso por WhatsApp de cada reporte de daño (CallMeBot, desde la base de datos: supabase/whatsapp_dano.sql)
   A.formWhatsappDano = async () => {
     let est = null, falta = false;
@@ -173,7 +209,7 @@
       const nuevos = reps.filter((r) => r.estado === 'Nuevo').length;
       cont.innerHTML = `<header><h3>${I.alerta.replace('<svg', '<svg width="18" height="18" style="vertical-align:-3px"')} Reportes de daño de equipos ${nuevos ? `<span class="pill bad">${nuevos} nuevo${nuevos === 1 ? '' : 's'}</span>` : ''}</h3><div class="actions">
           <select data-rep-f aria-label="Filtrar reportes">${[['abiertos', 'Abiertos'], ['todos', 'Todos'], ...ESTADOS.map((x) => [x, x])].map(([v, t]) => `<option value="${v}" ${v === filtro ? 'selected' : ''}>${t}</option>`).join('')}</select>
-          ${esProp() ? `<button class="btn" data-rep-wa title="Avisos automáticos por WhatsApp de cada reporte de daño">WhatsApp</button>` : ''}<button class="btn pri" data-rep-nuevo>${I.mas} Reportar daño de un equipo</button></div></header>
+          ${esProp() ? `<button class="btn" data-rep-tg title="Avisos automáticos por Telegram de cada reporte de daño">Telegram</button><button class="btn" data-rep-wa title="Avisos automáticos por WhatsApp de cada reporte de daño">WhatsApp</button>` : ''}<button class="btn pri" data-rep-nuevo>${I.mas} Reportar daño de un equipo</button></div></header>
         ${l.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Fecha</th><th>N°</th>${entidadId ? '' : '<th>Entidad</th>'}<th>Sede · servicio</th><th>Equipo</th><th>Reporta</th><th>Daño</th><th>Estado</th>${esProp() ? '<th></th>' : ''}</tr></thead><tbody>
           ${l.map((r) => { const eq = Q(r.equipo_id), c = C(r.consultorio_id); return `<tr>
             <td class="mono" style="white-space:nowrap">${h(new Date(r.created_at).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }))}</td><td class="mono">${h(r.numero || '')}</td>
@@ -187,6 +223,7 @@
           </tr>`; }).join('')}</tbody></table></div>` : `<p class="muted">${reps.length ? 'No hay reportes con ese filtro.' : 'No hay reportes de daño. Si un equipo falla, use “Reportar daño de un equipo”.'}</p>`}`;
       cont.querySelector('[data-rep-nuevo]').onclick = () => A.formReporteDano({ entId: entidadId, sede });
       const bwa = cont.querySelector('[data-rep-wa]'); if (bwa) bwa.onclick = () => A.formWhatsappDano();
+      const btg = cont.querySelector('[data-rep-tg]'); if (btg) btg.onclick = () => A.formTelegramDano();
       cont.querySelector('[data-rep-f]').onchange = (e) => { filtro = e.target.value; pintar(); };
       const R = (id) => reps.find((x) => x.id === id);
       cont.querySelectorAll('[data-rep-llevar]').forEach((b) => (b.onclick = async () => { const r = R(b.dataset.repLlevar); b.disabled = true; try { await llevarAlEquipo(r, E(r.entidad_id), C(r.consultorio_id), Q(r.equipo_id)); reps = deSede(await S.list('reportes_dano', entidadId ? { entidad_id: entidadId } : {}, '-created_at')); pintar(); } finally { b.disabled = false; } }));
