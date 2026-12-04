@@ -236,7 +236,7 @@
       llenarArch: () => A.llenarDesdeArchivos(ent, { sede: sedeCtx || sedeF || null, alTerminar: () => A.recargar() }),
       googleInv: () => A.buscarGoogleInventario(ent, visibles()),
       abrirEq: (d) => A.go('equipo', { id: d.id }),
-      nuevoEq: () => A.formEquipo({ entidad_id: ent.id, consultorio_id: filtro || cons[0]?.id }, cons),
+      nuevoEq: () => A.formEquipo({ entidad_id: ent.id, consultorio_id: filtro || null, _sede: sedeF || undefined }, cons),
       cargarInv: () => A.cargarInventario(ent),
       invPDF: async () => {
         const lista = visibles();
@@ -1111,7 +1111,8 @@
   const perNorm = (v) => { const t = String(v || '').trim(); if (!t) return ''; if (/^(n\/?a|no aplica|no registra|nr)$/i.test(t)) return 'No aplica'; return Object.keys(CAT.PERIODICIDAD).find((p) => p.toLowerCase() === t.toLowerCase()) || t; };
   const camposEquipo = (e, cons) => `
     ${f.input('orden', 'N° (orden en el área)', e.orden ?? '', { type: 'number', attrs: 'min="0"' })}${f.input('nombre', 'Nombre del equipo *', e.nombre)}${f.input('codigo_inv', 'Código de inventario *', e.codigo_inv)}${f.input('activo_fijo', 'N° activo fijo', e.activo_fijo)}
-    ${f.sel('consultorio_id', 'Área / consultorio', [['', '— Sin asignar —'], ...A.ordenar(cons).map((c, i) => [c.id, `${i + 1}. ${c.nombre}`])], e.consultorio_id)}${f.input('ubicacion', 'Ubicación física', e.ubicacion)}
+    ${f.sel('consultorio_id', 'Área / consultorio', [['', '— Sin asignar —'], ...A.ordenar(cons).map((c, i) => [c.id, `${i + 1}. ${c.nombre}${e._multiSede && c.sede ? ' · ' + c.sede : ''}`]), ...(e._sede !== undefined ? [['__nuevo', '+ Crear servicio nuevo…']] : [])], e.consultorio_id)}${f.input('ubicacion', 'Ubicación física', e.ubicacion)}
+    ${e._sede !== undefined ? `<div class="field full" data-servnuevo style="display:none"><label for="f_servicio_nuevo">Nombre del servicio nuevo${e._sede ? ' (se crea en ' + h(e._sede) + ')' : ''}</label><input id="f_servicio_nuevo" name="servicio_nuevo" placeholder="Ej. ALMACÉN, EXTRAMURAL"></div>` : ''}
     ${f.input('marca', 'Marca', e.marca)}${f.input('modelo', 'Modelo', e.modelo)}${f.input('serie', 'Serie', e.serie)}${f.input('fabricante', 'Fabricante', e.fabricante)}
     ${f.sel('clase_riesgo', 'Clasificación de riesgo', [['', '— Seleccione —'], ...Object.entries(CAT.RIESGO)], e.clase_riesgo)}${f.input('registro_sanitario', 'Registro sanitario / permiso', e.registro_sanitario)}${f.input('fecha_venc_rs', 'Vencimiento registro sanitario', e.fecha_venc_rs, { type: 'date' })}
     ${f.sel('periodicidad_mto', 'Periodicidad mantenimiento', Object.keys(CAT.PERIODICIDAD), perNorm(e.periodicidad_mto) || 'Semestral')}${f.sel('periodicidad_metro', 'Periodicidad metrología', Object.keys(CAT.PERIODICIDAD), perNorm(e.periodicidad_metro) || 'No aplica')}
@@ -1121,16 +1122,29 @@
 
   // listas con «No aplica» propio: se guardan tal cual (no como marca NR/NA), para que la lista muestre la opción elegida
   const SIN_NR = ['periodicidad_mto', 'periodicidad_metro', 'estado'];
-  A.formEquipo = (base, cons) => modal({
-    titulo: 'Nuevo equipo biomédico',
-    cuerpo: `<form class="form" onsubmit="return false"><div class="fields">${camposEquipo(base, cons)}</div><p class="muted">Después podrá completar toda la hoja de vida (datos técnicos, adquisición, accesorios y anexos).</p></form>`,
+  // v236: base._sede = sede que se está viendo (los servicios de la lista son de esa sede y se puede crear uno nuevo ahí)
+  A.formEquipo = (base, cons) => { const sedeB = base._sede, consL = sedeB ? cons.filter((c) => (c.sede || 'Sede principal') === sedeB || (!c.sede && sedeB === 'Sede principal')) : cons;
+    const b0 = { ...base, _sede: sedeB ?? null, _multiSede: !sedeB && new Set(cons.map((c) => c.sede || '')).size > 1, consultorio_id: base.consultorio_id && consL.some((c) => c.id === base.consultorio_id) ? base.consultorio_id : (consL[0]?.id || (sedeB ? '__nuevo' : '')) };
+    return modal({
+    titulo: `Nuevo equipo biomédico${sedeB ? ' · ' + sedeB : ''}`,
+    cuerpo: `<form class="form" onsubmit="return false">${sedeB && !consL.length ? `<p class="pill warn" style="display:block;margin:0 0 8px">La sede ${h(sedeB)} aún no tiene servicios: escriba el nombre del servicio nuevo para que el equipo aparezca en su inventario.</p>` : ''}<div class="fields">${camposEquipo(b0, consL)}</div><p class="muted">Después podrá completar toda la hoja de vida (datos técnicos, adquisición, accesorios y anexos).</p></form>`,
+    alAbrir: (m) => { const sl = m.body.querySelector('[name=consultorio_id]'), bx = m.body.querySelector('[data-servnuevo]'); if (sl && bx) { const t = () => { bx.style.display = sl.value === '__nuevo' ? '' : 'none'; }; sl.onchange = t; t(); } },
     acciones: [{ t: 'Cancelar' }, { t: 'Crear equipo', cls: 'pri', fn: async (m) => {
       const d = limpiarEquipo(leer(m.body)); if (!d.nombre || !d.codigo_inv) { toast('Nombre y código de inventario son obligatorios', true); return false; }
+      const nuevoServ = String(d.servicio_nuevo || '').trim(); delete d.servicio_nuevo;
+      // código repetido: decir dónde está el equipo que ya lo tiene
+      const igual = (await S.list('equipos', { entidad_id: base.entidad_id })).find((x) => String(x.codigo_inv || '').trim().toUpperCase() === String(d.codigo_inv).trim().toUpperCase());
+      if (igual) { const ce = cons.find((c) => c.id === igual.consultorio_id);
+        modal({ titulo: 'Ese código ya existe', size: 'sm', cuerpo: `<p>El código <b>${h(d.codigo_inv)}</b> ya lo tiene el equipo <b>${h(igual.nombre || '')}</b>${igual.serie ? ' (serie ' + h(igual.serie) + ')' : ''}, ${ce ? `en <b>${h(ce.nombre)}</b> · sede <b>${h(ce.sede || 'Sede principal')}</b>` : '<b>sin servicio asignado</b>: por eso no aparece en ningún inventario'}.</p><p class="muted">Ábralo para asignarle el servicio o corregirlo, o use otro código.</p>`,
+          acciones: [{ t: 'Cerrar' }, { t: 'Abrir ese equipo', cls: 'pri', fn: () => { m.cerrar(); A.go('equipo', { id: igual.id }); } }] });
+        return false; }
+      if (d.consultorio_id === '__nuevo') { if (!nuevoServ) { toast('Escriba el nombre del servicio nuevo', true); return false; }
+        const deSede = cons.filter((c) => (c.sede || null) === (sedeB || null)); const c = await S.insert('consultorios', { entidad_id: base.entidad_id, nombre: nuevoServ.toUpperCase(), sede: sedeB || null, orden: deSede.reduce((mx, x) => Math.max(mx, x.orden || 0), 0) + 1 }); d.consultorio_id = c.id; S.log('CREAR', 'consultorios', c.id, `Servicio ${c.nombre}${sedeB ? ' · ' + sedeB : ''}`); }
       const n = await S.insert('equipos', { ...d, entidad_id: base.entidad_id, hv: {} });
       for (const [tipo, per] of [['mantenimiento', d.periodicidad_mto], ['metrologia', d.periodicidad_metro]]) if (CAT.PERIODICIDAD[per]) await S.insert('cronogramas', { entidad_id: base.entidad_id, equipo_id: n.id, tipo, anio: anioAct, plan: A.planDesde(per, new Date().getMonth() + 1, 2) });
       toast('Equipo creado y agregado a los cronogramas'); A.go('equipo', { id: n.id });
     } }],
-  });
+  }); };
 
   // ------------------------------------------------------------ Hoja de vida completa
   A.formHojaVida = (eq, cons) => {
