@@ -175,7 +175,7 @@ window.FMT = (() => {
   const lineaFirma = (m) => {
     const fd = m.datos?.firma_digital; if (!fd || !m.firma_realizo) return '';
     const fh = new Date(fd.fecha); const t = isNaN(fh) ? fd.fecha : `${fD(fd.fecha)} ${String(fh.getHours()).padStart(2, '0')}:${String(fh.getMinutes()).padStart(2, '0')}`;
-    const rec = m.firma_recibe && m.datos?.firma_recibe_fecha ? `  ·  Recibido y firmado por ${m.datos.recibe_nombre || 'el usuario'} el ${fD(m.datos.firma_recibe_fecha)}` : '';
+    const rec = m.firma_recibe && m.datos?.firma_recibe_fecha ? `  ·  Recibido y firmado por ${m.datos.recibe_nombre || 'el usuario'}${m.datos.recibe_cedula ? ' C.C. ' + m.datos.recibe_cedula : ''} el ${fD(m.datos.firma_recibe_fecha)}${m.datos.firma_recibe_via === 'celular' ? ' (desde el celular)' : ''}` : '';
     return `FIRMADO DIGITALMENTE por ${fd.nombre || ''}${fd.cargo ? ' - ' + fd.cargo : ''} el ${t}${rec}.  Código de verificación: ${fd.hash}  (cualquier cambio posterior al reporte invalida este código)`;
   };
   const cabEntidad = (ent, cons) => ({

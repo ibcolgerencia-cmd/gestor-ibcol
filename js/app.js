@@ -247,6 +247,33 @@ window.APP = (() => {
           } }] });
       }) });
   };
+  // v234 · reporte de mantenimiento (preventivo / correctivo): la firma llega a la casilla «Recibido a satisfacción»
+  A.firmaCelMto = async (m, eq, ent, cons) => {
+    let previas = []; try { previas = await S.list('firmas_remotas', { mantenimiento_id: m.id }); } catch (e) { if (/firmas_remotas|mantenimiento_id|schema cache|does not exist|column/i.test(e.message || '')) { toast('Falta ejecutar supabase/firma_remota.sql en Supabase (versión 234)', true); return; } }
+    await S.completar('mantenimientos', m);
+    const d = m.datos || {}, nombreDoc = `Reporte ${m.tipo === 'correctivo' ? 'mantenimiento correctivo' : 'mantenimiento preventivo'} ${m.numero || ''} · ${eq.nombre}${eq.codigo_inv ? ' ' + eq.codigo_inv : ''}`;
+    modal({ titulo: `Firma en el celular · Reporte ${m.numero || ''}`, size: 'sm',
+      cuerpo: `<form class="form" onsubmit="return false"><p class="muted" style="margin:0 0 8px">Se crea un enlace para que quien recibe vea el reporte y firme con el dedo desde su celular, aunque esté lejos. La firma, su nombre y cargo quedan en la casilla <b>«Recibido a satisfacción»</b> del reporte.</p>
+        ${m.firma_recibe ? '<p class="pill warn" style="display:inline-block">Este reporte ya tiene firma de quien recibe; la nueva la reemplaza.</p>' : ''}
+        ${f.input('para', 'Nombre de quien firma', d.recibe_nombre || '')}${f.input('cel', 'Celular para enviar por WhatsApp (opcional)', '', { type: 'tel' })}${f.sel('dias', 'El enlace vence en', [['1', '1 día'], ['3', '3 días'], ['7', '7 días']], '7')}
+        ${previas.length ? `<p class="muted" style="font-size:.82rem">Enlaces anteriores de este reporte: ${previas.length}.</p>` : ''}</form>`,
+      acciones: [...(previas.length ? [{ t: `Enlaces (${previas.length})`, fn: () => { A.listaFirmasCel({ nombre: nombreDoc }, previas); return false; } }] : []), { t: 'Cancelar' }, { t: 'Crear enlace', cls: 'pri', fn: async (mm) => {
+        const v = leer(mm.body); const dias = +v.dias || 7;
+        const fmt = st.fmt[m.tipo === 'metrologia' ? 'metrologia' : 'mto_' + m.tipo];
+        const blob = await (m.tipo === 'correctivo' ? FMT.mtoCorrectivo : FMT.mtoPreventivo)({ m, eq, ent, cons, fmt });
+        const path = `${ent.id}/compartidos/firmas/${m.id}-${Date.now()}.pdf`; await S.upload(path, blob);
+        const url_pdf = await S.enlace(path, dias * 86400, `Reporte ${m.numero || ''}.pdf`).catch(() => null);
+        const tk = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
+        await S.insert('firmas_remotas', { token: tk, documento_id: null, mantenimiento_id: m.id, entidad_id: ent.id, nombre_doc: nombreDoc, url_pdf, pos: {}, para: v.para || null, creado_por: st.perfil?.usuario, expira: new Date(Date.now() + dias * 86400000).toISOString() });
+        S.log('ENVIO', 'mantenimientos', m.id, `Enlace de firma en el celular · reporte ${m.numero || ''}${v.para ? ' para ' + v.para : ''}`);
+        const link = new URL(`firma.html?t=${tk}`, location.href).href;
+        const texto = `Hola${v.para ? ' ' + v.para.split(' ')[0] : ''}, IBCOL le envía el reporte de mantenimiento ${m.tipo === 'correctivo' ? 'correctivo' : 'preventivo'} N° ${m.numero || ''} del equipo ${eq.nombre}${eq.codigo_inv ? ' (' + eq.codigo_inv + ')' : ''} de ${ent.razon_social} para su revisión y firma como recibido a satisfacción. Ábralo aquí y firme desde su celular: ${link}`;
+        const tel = String(v.cel || '').replace(/\D/g, ''); const wa = `https://wa.me/${tel ? (tel.length === 10 ? '57' + tel : tel) : ''}?text=${encodeURIComponent(texto)}`;
+        modal({ titulo: 'Enlace de firma listo', size: 'sm', cuerpo: `<p>Envíe este enlace a quien debe firmar. Vence en ${dias} día(s).</p><input class="input" readonly value="${h(link)}" style="width:100%;font-size:.85rem" onclick="this.select()">
+          <p class="muted" style="font-size:.85rem;margin-top:8px">Cuando firme, le llega un aviso a Telegram y la firma pasa sola al reporte la próxima vez que usted abra el Panel de control (o con «Aplicar firmas recibidas»).</p>`,
+          acciones: [{ t: 'Copiar enlace', fn: () => { navigator.clipboard?.writeText(link); toast('Enlace copiado'); return false; } }, { t: 'Enviar por WhatsApp', cls: 'pri', fn: () => { window.open(wa, '_blank', 'noopener'); return false; } }] });
+      } }] });
+  };
   A.listaFirmasCel = (d, l) => {
     const est = (x) => x.aplicado ? '<span class="pill ok">Firmado y aplicado</span>' : x.estado === 'firmado' ? '<span class="pill warn">Firmado · por aplicar</span>' : new Date(x.expira) < new Date() ? '<span class="pill">Vencido</span>' : '<span class="pill">Pendiente</span>';
     modal({ titulo: `Firmas en el celular · ${d.nombre}`, size: 'wide', cuerpo: `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Creado</th><th>Para</th><th>Estado</th><th>Firmó</th><th></th></tr></thead><tbody>${l.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((x) => `<tr><td>${h(new Date(x.created_at).toLocaleString('es-CO'))}</td><td>${h(x.para || '—')}</td><td>${est(x)}</td><td>${h([x.firmante?.nombre, x.firmante?.cargo].filter(Boolean).join(' · ') || '—')}</td>
@@ -261,6 +288,16 @@ window.APP = (() => {
       let l = []; try { l = (await S.list('firmas_remotas', { estado: 'firmado' })).filter((x) => !x.aplicado && x.firma); } catch { return 0; }
       for (const x of l) {
         try {
+          if (x.mantenimiento_id) {
+            const m = await S.get('mantenimientos', x.mantenimiento_id); if (!m) { await S.update('firmas_remotas', x.id, { aplicado: true }); continue; }
+            await S.completar('mantenimientos', m);
+            const datos = { ...(m.datos || {}), recibe_nombre: x.firmante?.nombre || m.datos?.recibe_nombre || '', recibe_cargo: x.firmante?.cargo || m.datos?.recibe_cargo || '', recibe_cedula: x.firmante?.cedula || '', firma_recibe_fecha: x.firmado_at || new Date().toISOString(), firma_recibe_via: 'celular' };
+            const reg = { ...m, datos, firma_recibe: x.firma };
+            if (m.datos?.firma_digital && m.firma_realizo && A.firmarDigital) { const { firma_digital, ...sinFd } = datos; reg.datos = sinFd; reg.datos.firma_digital = await A.firmarDigital(reg); }
+            await S.update('mantenimientos', m.id, { datos: reg.datos, firma_recibe: x.firma });
+            await S.update('firmas_remotas', x.id, { aplicado: true });
+            S.log('FIRMA', 'mantenimientos', m.id, `Recibido a satisfacción (celular): ${x.firmante?.nombre || ''} · reporte ${m.numero || ''}`); n++; continue;
+          }
           const d = await S.get('documentos', x.documento_id); if (!d) { await S.update('firmas_remotas', x.id, { aplicado: true }); continue; }
           const b = await S.fileBlob(d.archivo);
           const fh = new Date(x.firmado_at || Date.now()).toLocaleString('es-CO');
@@ -272,7 +309,7 @@ window.APP = (() => {
           S.log('FIRMA', 'documentos', d.id, `Firma de quien recibe (celular): ${x.firmante?.nombre || ''}`); n++;
         } catch (e) { console.warn('firma celular', e); }
       }
-      if (n) { toast(`${n} documento(s) firmado(s) desde el celular quedaron con la firma de quien recibe`); if (avisar !== 'silencio') render(); }
+      if (n) { toast(`${n} documento(s) o reporte(s) firmado(s) desde el celular quedaron con la firma de quien recibe`); if (avisar !== 'silencio') render(); }
     } finally { aplicandoFirmas = false; }
     return n;
   };
