@@ -221,6 +221,22 @@ window.APP = (() => {
   }
   A.recargar = render;
 
+  // v235 · documento general («Toda la entidad») visto dentro de una sede: quitarlo solo de esta sede, pasarlo a su sede o eliminarlo en toda la entidad
+  A.delDocGeneral = (d, { sede, sedes, ent, ocultos, guardarOcultos, recargar }) => {
+    const otras = (sedes || []).filter((x) => x !== sede);
+    const sug = otras.find((x) => { const n = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return n(d.nombre).includes(n(x)); }) || '';
+    modal({ titulo: 'Documento de toda la entidad', size: 'sm',
+      cuerpo: `<form class="form" onsubmit="return false"><p><b>${h(d.nombre)}</b> no es de <b>${h(sede)}</b>: está guardado para <b>toda la entidad</b>, por eso aparece en todas las sedes. Si lo elimina, desaparece de todas.</p>
+        <label class="checks" style="display:block;margin:6px 0"><input type="radio" name="op" value="ocultar" checked> <b>Quitar solo de ${h(sede)}</b> · las demás sedes lo siguen viendo y el archivo no se borra</label>
+        ${otras.length ? `<label class="checks" style="display:block;margin:6px 0"><input type="radio" name="op" value="mover"> <b>Pasarlo a su sede</b> · deja de verse en las demás sedes</label><div class="fields">${f.sel('dest', 'Sede del documento', otras.map((x) => [x, x]), sug)}</div>` : ''}
+        <label class="checks" style="display:block;margin:6px 0;color:#c0392b"><input type="radio" name="op" value="borrar"> Eliminar en <b>toda la entidad</b> (todas las sedes)</label></form>`,
+      acciones: [{ t: 'Cancelar' }, { t: 'Aplicar', cls: 'pri', fn: async (m) => {
+        const op = m.body.querySelector('[name=op]:checked')?.value;
+        if (op === 'ocultar') { if (await guardarOcultos([...new Set([...(ocultos || []), d.id])])) { S.log('EDITAR', 'documentos', d.id, `Quitado solo de la sede ${sede}: ${d.nombre}`); toast(`Quitado de ${sede}; las demás sedes no cambian`); recargar(); } return; }
+        if (op === 'mover') { const dest = m.body.querySelector('[name=dest]')?.value; if (!dest) return false; await S.update('documentos', d.id, { subcarpeta: [dest, d.subcarpeta].filter(Boolean).join('/') }); S.log('EDITAR', 'documentos', d.id, `Pasado a la sede ${dest}: ${d.nombre}`); toast(`Ahora está solo en ${dest}`); recargar(); return; }
+        if (op === 'borrar') { if (!(await confirmar(`¿Eliminar "${d.nombre}" en TODA la entidad? Desaparece de todas las sedes (queda en la Papelera).`, 'Eliminar en todas'))) return false; await S.remove('documentos', d.id); try { await S.removeFile(d.archivo); } catch {} toast('Archivo eliminado en toda la entidad'); recargar(); }
+      } }] });
+  };
   // v231 · firma en el celular de quien recibe (firma.html + supabase/firma_remota.sql)
   A.firmaCelular = async (d, b, alTerminar) => {
     let previas = []; try { previas = await S.list('firmas_remotas', { documento_id: d.id }); } catch (e) { if (/firmas_remotas|schema cache|does not exist/i.test(e.message || '')) { toast('Falta ejecutar supabase/firma_remota.sql en Supabase', true); return; } }
@@ -902,6 +918,10 @@ window.APP = (() => {
       });
     }
     const subReal = (d, sub) => (d._sede ? conSede(sub) : sub || null);
+    // v235: documentos generales («Toda la entidad») quitados solo de una sede (entidades.config.docs_ocultos_sede[sede] = [id…])
+    let entCfg = null, ocultosSede = [];
+    if (sede && entidad_id && !equipo_id && !relEquipo) { try { entCfg = await S.get('entidades', entidad_id); } catch {} ocultosSede = entCfg?.config?.docs_ocultos_sede?.[sede] || []; if (ocultosSede.length) docs = docs.filter((d) => !(d._general && ocultosSede.includes(d.id))); }
+    const guardarOcultos = async (l) => { const cfg = { ...(entCfg.config || {}) }, t = { ...(cfg.docs_ocultos_sede || {}) }; if (l.length) t[sede] = l; else delete t[sede]; cfg.docs_ocultos_sede = t; return A.guardarConfig(entCfg, cfg); };
     if (!esProp()) docs = docs.filter((d) => !window.IBCOL_ES_EXCEL(d.nombre));
     if (relEquipo) docs = docs.filter((d) => d.equipo_id === relEquipo || (d.equipos_rel || []).includes(relEquipo));
     else if (!todos) docs = docs.filter((d) => (d.equipo_id || null) === (equipo_id || null));
@@ -926,7 +946,7 @@ window.APP = (() => {
     cont.innerHTML = `<header><h2>${h(titulo)}</h2>${esProp() ? `<div class="actions">${sel && cuentaRuta(sel) ? `<button class="btn" data-act="renSub" title="Cambiar el nombre de la subcarpeta “${h(sel)}”">${I.edit} Renombrar subcarpeta</button>` : ''}${sel && (cuentaRuta(sel) || !subs.includes(sel)) ? `<button class="btn danger" data-act="delSub" title="Eliminar la subcarpeta “${h(sel)}”">${I.del} Eliminar subcarpeta</button>` : ''}<button class="btn" data-act="nuevaSub">${I.mas} ${sel ? 'Subcarpeta aquí' : 'Subcarpeta'}</button><label class="btn">${I.subir} Importar carpeta<input type="file" webkitdirectory multiple hidden data-dir></label><label class="btn pri">${I.subir} Subir archivos<input type="file" multiple hidden data-up></label></div>` : ''}</header>
       ${listaSubs.length ? `<div class="subs" role="tablist"><button class="sub ${sel ? '' : 'on'}" data-act="sub" data-s="">Todo <span>${docs.length}</span></button>${listaSubs.map((s) => `<button class="sub ${s === selRaiz ? 'on' : ''}" data-act="sub" data-s="${h(s)}">${h(s)} <span>${cuenta(s)}</span></button>`).join('')}</div>` : ''}
       ${sel && (sel.includes('/') || hijos.length) ? `<div class="subs subs-in" aria-label="Subcarpetas de ${h(sel)}">${sel.split('/').map((seg, i, arr) => { const r = arr.slice(0, i + 1).join('/'); return `<button class="sub ruta ${r === sel ? 'on' : ''}" data-act="sub" data-s="${h(r)}">${i ? '› ' : ''}${h(seg)}</button>`; }).join('')}${hijos.map((c) => `<button class="sub" data-act="sub" data-s="${h(sel + '/' + c)}">${I.carpeta} ${h(c)} <span>${cuentaRuta(sel + '/' + c)}</span></button>`).join('')}</div>` : ''}
-      ${esProp() ? `<div class="drop" data-drop>Arrastre aquí archivos para guardarlos en <b>${h((sel || 'esta carpeta').replace(/\//g, ' › '))}</b></div>` : ''}
+      ${esProp() ? `<div class="drop" data-drop>Arrastre aquí archivos para guardarlos en <b>${h((sel || 'esta carpeta').replace(/\//g, ' › '))}</b></div>` : ''}${esProp() && ocultosSede.length ? `<p class="muted" style="font-size:.82rem;margin:6px 0">${ocultosSede.length} documento(s) de toda la entidad quitado(s) de ${h(sede)} · <button type="button" class="btn sm" data-act="ocultosSede">Volver a mostrar</button></p>` : ''}
       ${visibles.length ? `<div class="files">${visibles.map((d) => {
         const dv = UI.diasHasta(d.fecha_vencimiento);
         return `<div class="file"><span class="ext ${tipoExt(d.nombre)}">${h(UI.ext(d.nombre).slice(0, 4).toUpperCase())}</span>
@@ -1037,7 +1057,10 @@ window.APP = (() => {
       bajarDoc: async (dd) => { const d = doc(dd.id); UI.descargar(await blobDe(d), d.nombre); S.log('DESCARGA', 'documentos', d.id, d.nombre); },
       firmaCel: async (dd) => { const d = doc(dd.id); const b = await blobDe(d); A.firmaCelular(d, b, recargar); },
       firmarDoc: async (dd) => { const d = doc(dd.id); const b = await blobDe(d); toast('Toque “Firmar” y luego el lugar de la página donde va la firma'); UI.verPDF({ titulo: `Firmar · ${d.nombre}`, blob: b, nombre: d.nombre, firmar: (pos) => firmarDoc(d, b, pos) }); },
-      delDoc: async (dd) => { const d = doc(dd.id); if (!(await confirmar(`¿Eliminar "${d.nombre}"?`))) return; await S.remove('documentos', d.id); try { await S.removeFile(d.archivo); } catch {} toast('Archivo eliminado'); recargar(); },
+      ocultosSede: async () => { if (!(await confirmar(`¿Volver a mostrar en ${sede} los ${ocultosSede.length} documento(s) de toda la entidad que se quitaron?`, 'Volver a mostrar'))) return; if (await guardarOcultos([])) { toast('Documentos visibles otra vez en ' + sede); recargar(); } },
+      delDoc: async (dd) => { const d = doc(dd.id);
+        if (sede && d._general && !d.equipo_id && entCfg) return A.delDocGeneral(d, { sede, sedes, ent: entCfg, ocultos: ocultosSede, guardarOcultos, recargar });
+        if (!(await confirmar(`¿Eliminar "${d.nombre}"?`))) return; await S.remove('documentos', d.id); try { await S.removeFile(d.archivo); } catch {} toast('Archivo eliminado'); recargar(); },
       editDoc: (dd) => {
         const d = doc(dd.id); let nuevo = null;
         modal({
