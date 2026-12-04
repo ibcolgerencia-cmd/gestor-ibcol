@@ -13,7 +13,7 @@
   const PROC = 'LIMPIEZA Y DESINFECCIÓN:\n- Con un paño limpio, seco y no absorbente.\n- Pase el paño en una sola dirección, sin repasar.\n- Deje actuar por 1 minuto. No enjuague.';
   const AGENTE = 'Detergente y desinfectante Eucida Advanced';
   const DIAS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
-  const fmtLC = () => st.fmt.lista_limpieza || CAT.FORMATOS.lista_limpieza;
+  const fmtLC = (ent, c) => { const b = st.fmt.lista_limpieza || CAT.FORMATOS.lista_limpieza; return ent && A.encSede ? A.encSede(ent, c?.sede || null, 'lista_limpieza', b) : b; };
   const pad = (n) => String(n).padStart(2, '0');
   const diasMes = (a, m) => new Date(a, m, 0).getDate();
 
@@ -65,8 +65,8 @@
       const nd = diasMes(F.anio, F.mes), esMesActual = +F.anio === hoy.getFullYear() && +F.mes === hoy.getMonth() + 1, dHoy = hoy.getDate();
       const editable = true; // propietario y usuario de la entidad pueden marcar
       const hechosHoy = esMesActual ? filas.filter((r) => r.marcas?.[dHoy]).length : 0;
-      el.innerHTML = `<section class="panel lc"><header><div><h2>Lista de chequeo diaria · ${h(fmtLC().codigo)}</h2><span class="muted" style="font-size:.85rem">Marque con X el día del mes en que realiza la limpieza y desinfección de cada equipo. No marque sábados, domingos ni festivos si no son laborales en la entidad.</span></div>
-          <div class="actions">${esProp() ? '<button class="btn" data-act="lcOrg" title="Organizar en qué servicio de la lista de chequeo va cada equipo">⇄ Organizar servicios</button>' : ''}<button class="btn" data-act="lcPDF">${I.pdf} PDF ${h(fmtLC().codigo)}</button>${esProp() && lista ? `<button class="btn" data-act="lcGuardarPDF">${I.subir} Guardar PDF en la carpeta</button>` : ''}</div></header>
+      el.innerHTML = `<section class="panel lc"><header><div><h2>Lista de chequeo diaria · ${h(fmtLC(ent, cons.find((x) => x.id === F.cons)).codigo)}</h2><span class="muted" style="font-size:.85rem">Marque con X el día del mes en que realiza la limpieza y desinfección de cada equipo. No marque sábados, domingos ni festivos si no son laborales en la entidad.</span></div>
+          <div class="actions">${esProp() ? `<button class="btn" data-act="lcEnc" title="Código, versión y fecha del formato de esta sede">${I.edit} Código / versión / fecha</button>` : ''}${esProp() ? '<button class="btn" data-act="lcOrg" title="Organizar en qué servicio de la lista de chequeo va cada equipo">⇄ Organizar servicios</button>' : ''}<button class="btn" data-act="lcPDF">${I.pdf} PDF ${h(fmtLC(ent, cons.find((x) => x.id === F.cons)).codigo)}</button>${esProp() && lista ? `<button class="btn" data-act="lcGuardarPDF">${I.subir} Guardar PDF en la carpeta</button>` : ''}</div></header>
         ${cons.length ? '' : '<div class="empty">La entidad aún no tiene equipos por servicio en el inventario.</div>'}
         <div class="tbl-tools lc-tools">
           <div class="field"><label for="lc_cons">Servicio</label><select id="lc_cons" data-lc="cons">${cons.map((x) => `<option value="${x.id}" ${x.id === F.cons ? 'selected' : ''}>${h(x.nombre)}</option>`).join('')}</select></div>
@@ -141,14 +141,15 @@
         modal({ titulo: `Pasar a otro servicio · ${r.equipo || e.nombre}`, cuerpo: `<form class="form" onsubmit="return false"><div class="field"><label for="lc_dest">Servicio de la lista de chequeo</label><select id="lc_dest" name="dest">${opcServ(servDe(e))}</select></div><p class="muted" style="font-size:.85rem">Solo cambia la lista de chequeo de limpieza; el inventario no cambia. Las marcas de este mes pasan con el equipo.</p></form>`,
           acciones: [{ t: 'Cancelar' }, { t: 'Pasar', cls: 'pri', fn: (m) => moverA({ [e.id]: leer(m.body).dest }) }] }); }; });
       A.acts({
+        lcEnc: () => { const c0 = cons.find((x) => x.id === F.cons); A.formEncSede({ ent, sede: c0?.sede || null, claves: [['lista_limpieza', 'Lista de chequeo limpieza y desinfección']], alGuardar: () => pintar() }); },
         lcOrg: () => { const lista2 = eqsSede().sort((x, y) => String(consSede.find((c) => c.id === servDe(x))?.nombre || '').localeCompare(String(consSede.find((c) => c.id === servDe(y))?.nombre || '')) || (x.orden ?? 9999) - (y.orden ?? 9999));
           modal({ titulo: `Organizar servicios de la lista de chequeo${sede ? ' · ' + sede : ''}`, size: 'wide', cuerpo: `<p class="muted" style="font-size:.85rem">Elija en qué servicio de la lista de limpieza va cada equipo (no cambia el inventario). Los servicios sin equipos no aparecen en la lista. «No va en la lista» lo quita de la lista de chequeo.</p>
             <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Equipo</th><th>Servicio en el inventario</th><th>Servicio en la lista de chequeo</th></tr></thead><tbody>${lista2.map((e) => `<tr><td><b>${h(e.nombre)}</b> <span class="mono muted">${h(e.codigo_inv || '')}</span></td><td class="muted">${h(consSede.find((c) => c.id === e.consultorio_id)?.nombre || '')}</td><td><select data-org="${e.id}" aria-label="Servicio">${opcServ(servDe(e))}</select></td></tr>`).join('')}</tbody></table></div>`,
             acciones: [{ t: 'Cancelar' }, { t: 'Guardar', cls: 'pri', fn: (m) => { const cambios = {}; m.body.querySelectorAll('[data-org]').forEach((x) => { const e = eqs.find((q) => q.id === x.dataset.org); if (x.value !== servDe(e)) cambios[e.id] = x.value; }); return Object.keys(cambios).length ? moverA(cambios) : undefined; } }] }); },
         lcTodosHoy: () => { filas.forEach((r) => { r.marcas = { ...(r.marcas || {}), [dHoy]: 'X' }; }); guardar(); setTimeout(pintar, 650); },
-        lcPDF: async () => { const blob = await A.pdfLimpieza(ent, c, F.anio, F.mes, datos); S.log('CONSULTA', 'listas_limpieza', lista?.id || ent.id, `Lista limpieza ${c?.nombre} ${F.mes}/${F.anio}`); UI.verPDF({ titulo: `Lista de chequeo · ${c?.nombre || ''} · ${CAT.MESES[F.mes - 1]} ${F.anio}`, blob, nombre: `${fmtLC().codigo} Lista limpieza ${c?.nombre || ''} ${CAT.MESES[F.mes - 1]} ${F.anio}.pdf` }); },
+        lcPDF: async () => { const blob = await A.pdfLimpieza(ent, c, F.anio, F.mes, datos); S.log('CONSULTA', 'listas_limpieza', lista?.id || ent.id, `Lista limpieza ${c?.nombre} ${F.mes}/${F.anio}`); UI.verPDF({ titulo: `Lista de chequeo · ${c?.nombre || ''} · ${CAT.MESES[F.mes - 1]} ${F.anio}`, blob, nombre: `${fmtLC(ent, c).codigo} Lista limpieza ${c?.nombre || ''} ${CAT.MESES[F.mes - 1]} ${F.anio}.pdf` }); },
         lcGuardarPDF: async () => {
-          const nombre = `${fmtLC().codigo} Lista limpieza ${c?.nombre || ''} ${CAT.MESES[F.mes - 1]} ${F.anio}.pdf`;
+          const nombre = `${fmtLC(ent, c).codigo} Lista limpieza ${c?.nombre || ''} ${CAT.MESES[F.mes - 1]} ${F.anio}.pdf`;
           const viejos = (await S.list('documentos', { entidad_id: ent.id })).filter((d) => d.carpeta === 'limpieza' && d.nombre === nombre);
           for (const d of viejos) { try { await S.removeFile(d.archivo); } catch {} await S.remove('documentos', d.id); }
           await A.guardarPDF({ blob: await A.pdfLimpieza(ent, c, F.anio, F.mes, datos), nombre, entidad_id: ent.id, equipo_id: null, carpeta: 'limpieza', subcarpeta: `${F.anio}` });
@@ -161,7 +162,7 @@
 
   // ------------------------------------------------------------------ PDF con el diseño del formato FMB-006
   A.pdfLimpieza = async (ent, cons, anio, mes, datos) => {
-    const fmt = fmtLC(), emp = st.emp;
+    const fmt = fmtLC(ent, cons), emp = st.emp;
     const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'letter', orientation: 'landscape' });
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 8, ancho = W - 2 * M;
     const AZ = [0, 150, 190], GR = [217, 217, 217], CI = [0, 176, 240], N = [0, 0, 0];

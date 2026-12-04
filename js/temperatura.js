@@ -28,7 +28,7 @@
   const rangoDe = (p) => { const t = TIPOS[p.tipo] || TIPOS.ambiente; return { tmin: num(p.tmin) ?? t.tmin, tmax: num(p.tmax) ?? t.tmax, hmin: num(p.hmin) ?? t.hmin, hmax: num(p.hmax) ?? t.hmax }; };
   const fueraT = (p, v) => { const r = rangoDe(p); return v !== null && (v < r.tmin || v > r.tmax); };
   const fueraH = (p, v) => { const r = rangoDe(p); return v !== null && r.hmin !== undefined && (v < r.hmin || v > r.hmax); };
-  const fmtDe = (p) => ({ ...(CAT.FORMATOS[TIPOS[p.tipo]?.fmt] || {}), ...(st.fmt[TIPOS[p.tipo]?.fmt] || {}), ...(p.codigo ? { codigo: p.codigo } : {}) });
+  const fmtDe = (p, ent) => { const k = TIPOS[p.tipo]?.fmt || 'temp_ambiente', b = { ...(CAT.FORMATOS[k] || {}), ...(st.fmt[k] || {}), ...(p.codigo ? { codigo: p.codigo } : {}) }; return ent && A.encSede ? A.encSede(ent, p.sede || null, k, b) : b; };
   const corr = (p, v, cual = 't') => (v === null ? null : v + (num(cual === 't' ? p.factor_t : p.factor_h) || 0));
   const diasMes = (a, m) => new Date(a, m, 0).getDate();
   const guardarPuntos = async (ent, l) => { const config = { ...(ent.config || {}), temp_puntos: l }; await S.update('entidades', ent.id, { config }); ent.config = config; };
@@ -64,7 +64,7 @@
     const fuera = regs.filter((x) => fueraT(p, corr(p, num(x.datos?.t))) || (t?.hum && fueraH(p, corr(p, num(x.datos?.h), 'h'))));
     const hoyHecho = p ? TURNOS.filter(([k]) => regs.some((x) => x.fecha === hoy && x.turno === k)).map(([, n]) => n) : [];
     el.innerHTML = `<section class="panel"><header><div><h2>Registro de temperatura y humedad</h2><span class="muted" style="font-size:.85rem">Registre cada día la lectura de la mañana y de la tarde (y de la noche si aplica). El valor corregido suma el factor de corrección del certificado de calibración del termohigrómetro. Los valores fuera de rango piden la acción tomada.</span></div>
-        <div class="actions">${esProp() ? `<button class="btn" data-act="tpPuntos">${I.edit} Puntos de control</button>` : ''}${p ? `<button class="btn" data-act="tpPDF">${I.pdf} Formato del mes (PDF)</button><button class="btn pri" data-act="tpNuevo">${I.mas} Registrar lectura</button>` : ''}</div></header>
+        <div class="actions">${esProp() ? `<button class="btn" data-act="tpPuntos">${I.edit} Puntos de control</button>${puntos.length ? `<button class="btn" data-act="tpEnc" title="Código, versión y fecha del formato de esta sede">${I.edit} Código / versión / fecha</button>` : ''}` : ''}${p ? `<button class="btn" data-act="tpPDF">${I.pdf} Formato del mes (PDF)</button><button class="btn pri" data-act="tpNuevo">${I.mas} Registrar lectura</button>` : ''}</div></header>
       ${falta ? `<div class="empty">Falta activar el registro en la base de datos.${esProp() ? ' Ejecute supabase/temperatura.sql en Supabase → SQL Editor.' : ' Avise a IBCOL.'}</div>` : ''}
       ${!puntos.length ? `<div class="empty">${esProp() ? 'Aún no hay puntos de control. Use «Puntos de control» para agregar el área (temperatura ambiente y humedad), las neveras (refrigeración) o el congelador de cada sede que lo requiera.' : 'IBCOL aún no ha configurado los puntos de control de temperatura y humedad de esta sede.'}</div>` : `
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label style="display:flex;gap:6px;align-items:center;flex:1 1 320px;min-width:0"><b style="font-size:.85rem;white-space:nowrap">Punto de control</b><select data-tp-punto aria-label="Punto de control" style="flex:1;min-width:0;max-width:100%">${Object.entries(TIPOS).map(([k, tt]) => { const g = puntos.filter((x) => (TIPOS[x.tipo] ? x.tipo : 'ambiente') === k); return g.length ? `<optgroup label="${h(tt.n)}">${g.map((x) => `<option value="${x.id}" ${x.id === sel.punto ? 'selected' : ''}>${h(x.nombre)}${!sede && x.sede ? ' · ' + h(x.sede) : ''}${x.codigo ? ' (' + h(x.codigo) + ')' : ''}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>${esProp() && p ? `<button type="button" class="btn sm" data-act="tpRen" title="Cambiar el nombre de este punto de control">${I.edit} Cambiar nombre</button>` : ''}</label>
@@ -83,12 +83,15 @@
     A.acts({
       tpPunto: (d) => { sel.punto = d.id; A.recargar(); },
       tpPuntos: () => formPuntos(ent),
+      tpEnc: () => { const sd = (p && p.sede) || sede || null; A.formEncSede({ ent, sede: sd, claves: Object.values(TIPOS).map((x) => [x.fmt, x.n]),
+        nota: 'Sale en el encabezado de la pantalla y del PDF del mes de cada punto de control de esta sede. Si un punto tiene código propio («Cambiar nombre»), se reemplaza por el que guarde aquí.',
+        alGuardar: async () => { const l = (ent.config?.temp_puntos || []).map((x) => ((x.sede || null) === sd && x.codigo && A.fmtSedePropio(ent, sd, TIPOS[x.tipo]?.fmt || 'temp_ambiente')?.codigo ? { ...x, codigo: '' } : x)); if (l.some((x, i) => x !== ent.config.temp_puntos[i])) await guardarPuntos(ent, l); A.recargar(); } }); },
       tpNuevo: () => formLectura(ent, p, sede, regs),
-      tpPDF: () => { const doc = A.pdfTemperatura(ent, p, regs, sel.anio, sel.mes); UI.verPDF({ titulo: `${t.n} · ${p.nombre} · ${CAT.MESES[sel.mes - 1]} ${sel.anio}`, blob: doc.output('blob'), nombre: `${fmtDe(p).codigo || 'TEMP'} ${p.nombre} ${CAT.MESES[sel.mes - 1]} ${sel.anio}.pdf`.replace(/[\\/:*?"<>|]/g, '-'),
-        extras: esProp() ? [{ t: 'Guardar en la carpeta', fn: async () => { await A.guardarPDF({ blob: doc.output('blob'), nombre: `${fmtDe(p).codigo || 'TEMP'} ${p.nombre} ${CAT.MESES[sel.mes - 1]} ${sel.anio}.pdf`, entidad_id: ent.id, equipo_id: null, carpeta: 'temperatura', subcarpeta: `${p.sede ? p.sede + '/' : ''}${sel.anio}` }); toast('Guardado en la carpeta'); return false; } }] : [] }); },
+      tpPDF: () => { const doc = A.pdfTemperatura(ent, p, regs, sel.anio, sel.mes); UI.verPDF({ titulo: `${t.n} · ${p.nombre} · ${CAT.MESES[sel.mes - 1]} ${sel.anio}`, blob: doc.output('blob'), nombre: `${fmtDe(p, ent).codigo || 'TEMP'} ${p.nombre} ${CAT.MESES[sel.mes - 1]} ${sel.anio}.pdf`.replace(/[\\/:*?"<>|]/g, '-'),
+        extras: esProp() ? [{ t: 'Guardar en la carpeta', fn: async () => { await A.guardarPDF({ blob: doc.output('blob'), nombre: `${fmtDe(p, ent).codigo || 'TEMP'} ${p.nombre} ${CAT.MESES[sel.mes - 1]} ${sel.anio}.pdf`, entidad_id: ent.id, equipo_id: null, carpeta: 'temperatura', subcarpeta: `${p.sede ? p.sede + '/' : ''}${sel.anio}` }); toast('Guardado en la carpeta'); return false; } }] : [] }); },
       tpDel: async (d) => { const x = regs.find((y) => y.id === d.id); if (await confirmar(`¿Eliminar la lectura${x ? ` del ${UI.fecha(x.fecha)} (turno ${x.turno}: ${r1(num(x.datos?.t))} °C)` : ''}? Esta acción no se puede deshacer.`)) { await S.remove(TB, d.id); toast('Lectura eliminada'); A.recargar(); } },
       tpEd: (d) => { const x = regs.find((y) => y.id === d.id); if (x) formLectura(ent, p, sede, regs, x); },
-      tpRen: () => modal({ titulo: 'Cambiar nombre del punto de control', cuerpo: `<form class="form" onsubmit="return false"><div class="fields">${f.input('nombre', 'Nombre (aplica a) *', p.nombre, { full: true })}${f.input('area', 'Área', p.area)}${f.input('codigo', 'Código del formato', p.codigo || fmtDe(p).codigo || '')}</div><p class="muted" style="font-size:.82rem">Las lecturas ya registradas se conservan.</p></form>`,
+      tpRen: () => modal({ titulo: 'Cambiar nombre del punto de control', cuerpo: `<form class="form" onsubmit="return false"><div class="fields">${f.input('nombre', 'Nombre (aplica a) *', p.nombre, { full: true })}${f.input('area', 'Área', p.area)}${f.input('codigo', 'Código del formato', p.codigo || fmtDe(p, ent).codigo || '')}</div><p class="muted" style="font-size:.82rem">Las lecturas ya registradas se conservan.</p></form>`,
         acciones: [{ t: 'Cancelar' }, { t: 'Guardar', cls: 'pri', fn: async (m) => { const v = leer(m.body); if (!String(v.nombre || '').trim()) { toast('Escriba el nombre', true); return false; } const l = (ent.config?.temp_puntos || []).map((x) => (x.id === p.id ? { ...x, nombre: v.nombre.trim(), area: v.area, codigo: v.codigo } : x)); await guardarPuntos(ent, l); toast('Nombre actualizado'); A.recargar(); } }] }),
     });
   };
@@ -153,7 +156,7 @@
 
   // ------------------------------------------------------------------ PDF del mes (mismo diseño de los formatos Excel)
   A.pdfTemperatura = (ent, p, regs, anio, mes) => {
-    const t = TIPOS[p.tipo] || TIPOS.ambiente, r = rangoDe(p), fmt = fmtDe(p), nd = diasMes(anio, mes);
+    const t = TIPOS[p.tipo] || TIPOS.ambiente, r = rangoDe(p), fmt = fmtDe(p, ent), nd = diasMes(anio, mes);
     const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'letter', orientation: 'l' }), W = doc.internal.pageSize.getWidth(), M = 8, NG = [0, 0, 0], CL = [221, 235, 247], GR = [217, 217, 217];
     const val = (d, k, c) => { const x = regs.find((y) => +y.fecha.slice(8, 10) === d && y.turno === k); return x ? num(c === 't' ? x.datos?.t : x.datos?.h) : null; };
     const resp = (d) => [...new Set(regs.filter((y) => +y.fecha.slice(8, 10) === d).map((y) => y.datos?.resp).filter(Boolean))].join(' / ');

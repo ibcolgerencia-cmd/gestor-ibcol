@@ -1354,6 +1354,35 @@ window.APP = (() => {
     }
   };
   A.guardarConfig = (ent, config) => guardarConfig(ent, config);
+  // ================================================================== v233 · CÓDIGO, VERSIÓN Y FECHA DEL FORMATO POR SEDE
+  // ent.config.fmt_sede = { '<sede>' | '_' : { '<clave formato>': { codigo, version, fecha } } }. '_' = toda la entidad.
+  // Lo de la sede reemplaza a Formatos (general) solo en esa sede; las demás sedes y entidades no cambian.
+  const fmtSedeDe = (ent, sede, clave) => { const t = ent?.config?.fmt_sede || {}; return (sede && t[sede]?.[clave]) || t._?.[clave] || null; };
+  A.fmtSedePropio = (ent, sede, clave) => (ent?.config?.fmt_sede || {})[sede || '_']?.[clave] || null;
+  A.encSede = (ent, sede, clave, base = {}) => { const o = fmtSedeDe(ent, sede, clave) || {}; return { ...base, ...['codigo', 'version', 'fecha'].reduce((r, k) => (String(o[k] || '').trim() ? { ...r, [k]: o[k] } : r), {}) }; };
+  // claves: [[clave, nombre]] · alGuardar(): repinta
+  A.formEncSede = ({ ent, sede = null, claves, alGuardar, nota = '' }) => {
+    const { modal: md, toast: ts, h: hh, confirmar: cf } = UI;
+    const base = (k) => ({ ...(CAT.FORMATOS[k] || {}), ...(st.fmt?.[k] || {}) });
+    md({ titulo: `Código, versión y fecha del formato · ${sede || 'toda la entidad'}`, size: 'wide',
+      cuerpo: `<form class="form" onsubmit="return false"><p class="muted" style="font-size:.85rem">Solo aplica a <b>${hh(ent.razon_social || '')}${sede ? ' · ' + hh(sede) : ''}</b>. Las demás sedes y entidades conservan su encabezado. Deje un campo vacío para usar el de Formatos (general).</p>
+        ${claves.map(([k, n]) => { const e = A.encSede(ent, sede, k, base(k)), b = base(k); return `<fieldset style="border:1px solid var(--line,#dde);border-radius:10px;padding:8px 12px;margin:8px 0"><legend style="font-weight:700;font-size:.9rem;padding:0 6px">${hh(n)}${A.fmtSedePropio(ent, sede, k) ? ' <span class="pill ok" style="font-size:.7rem">propio de la sede</span>' : ''}</legend><div class="fields">
+          <div class="field"><label for="f_${k}__codigo">Código</label><input id="f_${k}__codigo" name="${k}__codigo" value="${hh(e.codigo || '')}" placeholder="${hh(b.codigo || '')}"></div>
+          <div class="field"><label for="f_${k}__version">Versión</label><input id="f_${k}__version" name="${k}__version" value="${hh(e.version || '')}" placeholder="${hh(b.version || '')}"></div>
+          <div class="field"><label for="f_${k}__fecha">Fecha</label><input id="f_${k}__fecha" name="${k}__fecha" type="date" value="${hh(/^\d{4}-\d{2}-\d{2}$/.test(e.fecha || '') ? e.fecha : '')}"></div></div></fieldset>`; }).join('')}
+        ${nota ? `<p class="muted" style="font-size:.82rem">${nota}</p>` : ''}</form>`,
+      acciones: [...(claves.some(([k]) => A.fmtSedePropio(ent, sede, k)) ? [{ t: 'Usar el de Formatos', fn: async () => {
+        if (!(await cf(`¿Quitar el código, versión y fecha propios de ${sede || 'la entidad'} y usar los de Formatos (general)?`, 'Usar el general'))) return false;
+        const todo = JSON.parse(JSON.stringify(ent.config?.fmt_sede || {})), g = todo[sede || '_'] || {}; claves.forEach(([k]) => delete g[k]);
+        if (Object.keys(g).length) todo[sede || '_'] = g; else delete todo[sede || '_'];
+        if (await A.guardarConfig(ent, { ...(ent.config || {}), fmt_sede: todo })) { S.log('EDITAR', 'entidades', ent.id, `Encabezado de formatos restablecido · ${sede || 'entidad'}`); ts('Ahora usa el encabezado de Formatos'); alGuardar && alGuardar(); } } }] : []),
+        { t: 'Cancelar' }, { t: 'Guardar', cls: 'pri', fn: async (m) => {
+          const todo = JSON.parse(JSON.stringify(ent.config?.fmt_sede || {})), g = todo[sede || '_'] || {};
+          claves.forEach(([k]) => { const b = base(k), v = {}; ['codigo', 'version', 'fecha'].forEach((c) => { const x = String(m.body.querySelector(`[name="${k}__${c}"]`)?.value || '').trim(); if (x && x !== String(b[c] || '')) v[c] = x; }); if (Object.keys(v).length) g[k] = v; else delete g[k]; });
+          if (Object.keys(g).length) todo[sede || '_'] = g; else delete todo[sede || '_'];
+          if (await A.guardarConfig(ent, { ...(ent.config || {}), fmt_sede: todo })) { S.log('EDITAR', 'entidades', ent.id, `Código/versión/fecha de formatos · ${sede || 'entidad'}`); ts('Encabezado guardado para ' + (sede || 'la entidad')); alGuardar && alGuardar(); }
+        } }] });
+  };
   // ================================================================== v216 · PAPELERA (documentos y reportes eliminados) por entidad y sede
   // Se arma con la pista de auditoría (copia completa del registro al eliminar). Desde v216 el archivo de un documento eliminado se conserva,
   // así que se puede restaurar tal cual (mismo equipo, carpeta y subcarpeta). Restaurar en una sede no toca las demás sedes ni entidades.
