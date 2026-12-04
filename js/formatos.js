@@ -395,7 +395,7 @@ window.FMT = (() => {
     const base = { ent_nombre: U(ent?.razon_social || ''), logo: ent?.logo || undefined,
       fmt_codigo: fmt.codigo ? `CÓDIGO: ${fmt.codigo}` : undefined, fmt_version: fmt.version ? `VERSIÓN: ${fmt.version}` : undefined, fmt_fecha: fmt.fecha ? `FECHA DE CREACIÓN: ${fD(fmt.fecha).replace(/^0/, '')}` : undefined };
     const hojas = partes(alertas, cap).map((grupo, h) => {
-      const v = { ...base };
+      const v = { ...base, __nFilas: grupo.length };
       for (let i = 0; i < cap; i++) {
         const a = grupo[i]; if (!a) continue;
         v[`r${i}_n`] = String(h * cap + i + 1);
@@ -441,7 +441,7 @@ window.FMT = (() => {
     };
     const k = n > 3 ? `acta_${tipo}_7` : `acta_${tipo}`; const cap = n > 3 ? 7 : 3;
     const hojas = partes(eqs, cap).map((grupo) => {
-      const v = { ...base };
+      const v = { ...base, __nFilas: grupo.length };
       grupo.forEach((e, i) => { Object.assign(v, { [`r${i}_codigo`]: val(e, 'codigo_inv') || 'NR', [`r${i}_equipo`]: U(val(e, 'nombre')), [`r${i}_marca`]: U(val(e, 'marca')) || 'NR', [`r${i}_modelo`]: U(val(e, 'modelo')) || 'NR', [`r${i}_serie`]: U(val(e, 'serie')) || 'NR' }); });
       return v;
     });

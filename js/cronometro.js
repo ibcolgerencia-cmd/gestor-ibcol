@@ -75,7 +75,7 @@
     const head = [[hd('SERVICIO', { rowSpan: 2 }), hd('EQUIPO', { rowSpan: 2 }), hd('MARCA', { rowSpan: 2 }), hd('MODELO', { rowSpan: 2 }), hd('SERIE', { rowSpan: 2 }), hd('ACTIVO FIJO', { rowSpan: 2 }), hd('PROVEEDOR', { rowSpan: 2 }), hd('TIPO', { colSpan: 2 }),
       ...meses.map((v) => hd(ventana[0].y !== ventana[11].y ? `${MES[v.m - 1].slice(0, 3)} ${String(v.y).slice(2)}` : MES[v.m - 1], { colSpan: 2 }))],
     ['CAL', 'VAL', ...meses.flatMap(() => ['CP', 'CE'])]];
-    const minFilas = 14; while (body.length < minFilas) body.push(Array(33).fill(''));
+    if (!body.length) body.push(Array(33).fill('')); // v237: solo las filas con equipos (sin filas vacías de relleno)
     doc.autoTable({ startY: y0, theme: 'grid', margin: { left: M, right: M, top: y0, bottom: 36 }, tableWidth: ancho, head, body,
       styles: { fontSize: 5.8, cellPadding: 0.7, lineColor: N, lineWidth: 0.18, textColor: N, valign: 'middle', halign: 'center', overflow: 'linebreak', minCellHeight: 8 },
       headStyles: { fillColor: GR, textColor: CY, fontStyle: 'bold', fontSize: 5.6, cellPadding: 0.5, minCellHeight: 4.5, lineColor: N, lineWidth: 0.18 },
