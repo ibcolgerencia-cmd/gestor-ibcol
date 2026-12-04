@@ -25,7 +25,7 @@
   // Celda en modo consulta
   A.celdaVer = (e, k, i, cons = []) => {
     if (marcado(e, k)) return pillNR(e, k);
-    if (k === 'item') return h(e.hv?.item || String(i + 1));
+    if (k === 'item') return String(i + 1); // v232: el ítem siempre es consecutivo desde 1 en cada tabla
     if (k === 'clase_riesgo') return A.riesgo(e.clase_riesgo) || '';
     if (k === 'ubicacion') { const c = cons.find((x) => x.id === e.consultorio_id); return `${h(c?.nombre || '—')}${e.ubicacion ? ' / ' + h(e.ubicacion) : ''}`; }
     if (k === 'nombre') return `<b>${h(e.nombre || '')}</b>`;
@@ -35,6 +35,7 @@
   // Celda en modo edición
   A.celdaEdit = (e, k, i, cons = []) => {
     const at = `data-eqid="${e.id}" data-eqk="${k}"`;
+    if (k === 'item') return `<span class="num" title="El ítem es consecutivo desde 1">${i + 1}</span>`;
     const v = marcado(e, k) ? FMT.marca(e, k) : k === 'item' ? (e.hv?.item ?? '') : (e[k] ?? '');
     if (k === 'clase_riesgo') {
       const op = [['', '—'], ...Object.keys(CAT.RIESGO).map((r) => [r, `Clase ${r}`]), [NOREG, NOREG], [NOAPL, NOAPL]];

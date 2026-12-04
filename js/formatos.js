@@ -360,8 +360,7 @@ window.FMT = (() => {
       const v = { ...base, __nFilas: grupo.length };
       grupo.forEach((r, i) => {
         const e = eqs(r.equipo_id);
-        const it = e.hv?.nr?.item ? 'NR' : val(e, 'item');
-        Object.assign(v, { [`r${i}_item`]: String(it || h * cap + i + 1), [`r${i}_cod`]: val(e, 'codigo_inv'), [`r${i}_af`]: val(e, 'activo_fijo'), [`r${i}_equipo`]: tipo === 'capacitacion' ? r.tema || e.nombre || '' : val(e, 'nombre'),
+        Object.assign(v, { [`r${i}_item`]: String(h * cap + i + 1), [`r${i}_cod`]: val(e, 'codigo_inv'), [`r${i}_af`]: val(e, 'activo_fijo'), [`r${i}_equipo`]: tipo === 'capacitacion' ? r.tema || e.nombre || '' : val(e, 'nombre'),
           [`r${i}_marca`]: val(e, 'marca'), [`r${i}_modelo`]: val(e, 'modelo'), [`r${i}_serie`]: val(e, 'serie') });
         ventana.forEach((w, p) => {
           const plan = r.cr[w.y]?.plan || {};
@@ -382,7 +381,7 @@ window.FMT = (() => {
       fmt_codigo: fmt.codigo ? `CÓDIGO ${fmt.codigo}` : undefined, fmt_version: fmt.version ? `VERSIÓN  ${fmt.version}` : undefined, fmt_fecha: fmt.fecha ? fUS(fmt.fecha) : undefined };
     const hojas = partes(equipos, cap).map((grupo, h) => {
       const v = { ...base, __nFilas: grupo.length };
-      grupo.forEach((e, i) => Object.assign(v, { [`r${i}_item`]: String((e.hv?.nr?.item ? 'NR' : val(e, 'item')) || h * cap + i + 1), [`r${i}_cod`]: val(e, 'codigo_inv'), [`r${i}_af`]: val(e, 'activo_fijo'), [`r${i}_equipo`]: val(e, 'nombre'),
+      grupo.forEach((e, i) => Object.assign(v, { [`r${i}_item`]: String(h * cap + i + 1), [`r${i}_cod`]: val(e, 'codigo_inv'), [`r${i}_af`]: val(e, 'activo_fijo'), [`r${i}_equipo`]: val(e, 'nombre'),
         [`r${i}_marca`]: val(e, 'marca'), [`r${i}_modelo`]: val(e, 'modelo'), [`r${i}_serie`]: val(e, 'serie') || 'NR', [`r${i}_ubicacion`]: U(val(e, 'ubicacion') || cn(e.consultorio_id)),
         [`r${i}_riesgo`]: riesgoTxt(e), [`r${i}_rs`]: val(e, 'registro_sanitario') || 'NR' }));
       return v;
