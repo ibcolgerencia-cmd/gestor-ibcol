@@ -3,7 +3,8 @@
 --  El propietario elige en el PDF dónde va la firma y envía un enlace (firma.html?t=…) a quien recibe
 --  (p. ej. la encargada del servicio). Esa persona ve el documento, escribe nombre, cédula y cargo y firma con el dedo.
 --  La firma queda aquí y el gestor del propietario la estampa en el PDF (nueva versión del documento).
---  Ejecutar una vez en Supabase > SQL Editor.
+--  v234: también reportes de mantenimiento preventivo y correctivo (columna mantenimiento_id).
+--  Ejecutar en Supabase > SQL Editor (se puede ejecutar de nuevo sin problema).
 -- =====================================================================
 create table if not exists public.firmas_remotas (
   id uuid primary key default gen_random_uuid(),
@@ -23,6 +24,9 @@ create table if not exists public.firmas_remotas (
   firmado_at timestamptz,
   expira timestamptz not null default now() + interval '7 days'
 );
+-- v234: también reportes de mantenimiento (la firma va a la casilla «Recibido a satisfacción»)
+alter table public.firmas_remotas add column if not exists mantenimiento_id uuid references public.mantenimientos(id) on delete cascade;
+create index if not exists ix_firmas_remotas_mto on public.firmas_remotas(mantenimiento_id);
 create index if not exists ix_firmas_remotas_doc on public.firmas_remotas(documento_id);
 create index if not exists ix_firmas_remotas_pend on public.firmas_remotas(estado, aplicado);
 alter table public.firmas_remotas enable row level security;
