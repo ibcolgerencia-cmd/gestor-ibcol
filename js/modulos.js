@@ -980,8 +980,8 @@
     const gen = eq ? (await S.list('documentos', { entidad_id: ent.id, carpeta: 'acta_' + tipo, equipo_id: eq.id })).filter((d) => d.firma_info?.acta || /^Acta de (baja|entrega) No\./i.test(d.nombre)) : [];
     if (gen.length) el.querySelector('[data-actas-gen]').innerHTML = `<h3 style="font-size:.95rem;margin:10px 0 6px">Actas generadas en el gestor</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Acta</th><th>Quien recibe</th><th>Firma de quien recibe</th><th></th></tr></thead><tbody>${gen.map((d) => { const a = d.firma_info?.acta || {};
       return `<tr><td>${h(d.nombre.replace(/\.pdf$/i, ''))}</td><td>${h([a.recibe_nombre, a.recibe_cargo].filter(Boolean).join(' · ') || '—')}</td><td>${a.firma_recibe ? '<span class="pill ok">Firmada</span>' : '<span class="pill warn">Sin firma</span>'}</td>
-        <td>${esProp() ? `<button class="btn sm" data-act="actaEdit" data-id="${d.id}">${I.edit} Modificar / firmar</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
-    A.acts({ acta: () => A.formActaEq({ ent, eq, tipo }), actaEdit: (d) => A.formActaEq({ ent, eq, tipo, doc: gen.find((x) => x.id === d.id) }) });
+        <td>${esProp() ? `<button class="btn sm" data-act="actaEdit" data-id="${d.id}">${I.edit} Modificar / firmar</button> <button class="btn sm" data-act="actaCel" data-id="${d.id}" title="Enviar a quien recibe para firmar en el celular">📱 Firmar en celular</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+    A.acts({ acta: () => A.formActaEq({ ent, eq, tipo }), actaEdit: (d) => A.formActaEq({ ent, eq, tipo, doc: gen.find((x) => x.id === d.id) }), actaCel: (d) => A.firmaCelActa(gen.find((x) => x.id === d.id), ent, tipo) });
   };
 
   // ------------------------------------------------------------ Tecnovigilancia
@@ -1403,6 +1403,22 @@
 
   // ------------------------------------------------------------ Actas
   // (A.formActa es el acta de comité FAR-013 en comites.js)
+  // v238 · firma recibida desde el celular (firmas_remotas con pos.acta): se vuelve a generar el acta con la firma de quien recibe en la carpeta de cada equipo
+  A.aplicarFirmaActa = async (x) => {
+    const tipo = x.pos.acta, doc = await S.get('documentos', x.documento_id); if (!doc) return true;
+    const ent = await S.get('entidades', doc.entidad_id); const docs = await S.list('documentos', { entidad_id: doc.entidad_id, carpeta: 'acta_' + tipo });
+    const hermanos = docs.filter((d) => d.nombre === doc.nombre); const a0 = doc.firma_info?.acta || {};
+    const ids = a0.equipos?.length ? a0.equipos : hermanos.map((d) => d.equipo_id); const eqs = (await S.list('equipos', { entidad_id: doc.entidad_id })).filter((e) => ids.includes(e.id));
+    const fm = x.firmante || {}, fecha = String(x.firmado_at || new Date().toISOString()).slice(0, 10);
+    const a = { ...a0, tipo, numero: a0.numero || (doc.nombre.match(/No\.\s*([\w-]+)/i) || [])[1] || '', fecha: a0.fecha || doc.fecha_documento || fecha, recibe_nombre: fm.nombre || a0.recibe_nombre || '', recibe_cargo: fm.cargo || a0.recibe_cargo || '', recibe_cedula: fm.cedula || '', recibe_fecha: fecha, firma_recibe: x.firma, firma_recibe_via: 'celular' };
+    const blob = await FMT.acta({ tipo, a: { ...a, equipos: eqs.map((e) => ({ ...e, ...(a0.datos_eq?.[e.id] || {}) })) }, ent, firma: typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : undefined });
+    const fi = { ...(doc.firma_info || {}), acta: { ...a, equipos: ids }, modificado: { por: st.perfil?.usuario, fecha: new Date().toISOString(), via: 'firma en celular' } };
+    for (const d of hermanos) {
+      const path = `${doc.entidad_id}/${d.equipo_id}/acta_${tipo}/${Date.now()}-${String(doc.nombre).replace(/[^\w.-]+/g, '_')}`; await S.upload(path, blob);
+      await S.update('documentos', d.id, { archivo: path, tamano: blob.size, firmado: true, firma_info: fi, versiones: [...(d.versiones || []), { archivo: d.archivo, fecha: d.updated_at || d.created_at }] });
+    }
+    S.log('FIRMA', 'documentos', doc.id, `Recibe (celular): ${fm.nombre || ''} · ${doc.nombre}`); return true;
+  };
   A.formActaEq = async ({ ent, eq, tipo, doc = null }) => {
     const [eqs, docs] = await Promise.all([S.list('equipos', { entidad_id: ent.id }, 'codigo_inv'), S.list('documentos', { entidad_id: ent.id, carpeta: 'acta_' + tipo })]);
     // v226 · modificar un acta ya generada: mismos documentos (uno por equipo del acta), se vuelve a generar el PDF y se guarda la versión anterior

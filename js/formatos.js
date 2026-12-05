@@ -436,7 +436,7 @@ window.FMT = (() => {
       direccion: [ent?.direccion, ent?.ciudad].filter(Boolean).join(', ') || 'DIRECCIÓN', email: ent?.email ? `E-Mail: ${ent.email}` : 'E-Mail',
       texto, cierre: [a.cierre || (tipo === 'baja' ? 'Se solicitó autorización de gerencia para realizar dicho cambio y realizar la compra de nuevos equipos.' : 'De antemano agradezco su atención prestada, quedo atenta ante cualquier inquietud o solicitud requerida.'),
         a.observaciones ? `Observaciones: ${String(a.observaciones).trim()}` : ''].filter(Boolean).join('\n'),
-      recibe_nombre: `Nombre: ${a.recibe_nombre || ''}`, recibe_cargo: `Cargo: ${a.recibe_cargo || ''}`, recibe_fecha: `Fecha: ${fD(a.recibe_fecha || a.fecha)}`,
+      recibe_nombre: `Nombre: ${a.recibe_nombre || ''}${a.recibe_cedula ? ' · C.C. ' + a.recibe_cedula : ''}`, recibe_cargo: `Cargo: ${a.recibe_cargo || ''}`, recibe_fecha: `Fecha: ${fD(a.recibe_fecha || a.fecha)}`,
       firma: a.sin_firma ? '' : (firma || undefined), firma_recibe: a.firma_recibe || undefined,
     };
     const k = n > 3 ? `acta_${tipo}_7` : `acta_${tipo}`; const cap = n > 3 ? 7 : 3;

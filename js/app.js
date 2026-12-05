@@ -290,6 +290,29 @@ window.APP = (() => {
           acciones: [{ t: 'Copiar enlace', fn: () => { navigator.clipboard?.writeText(link); toast('Enlace copiado'); return false; } }, { t: 'Enviar por WhatsApp', cls: 'pri', fn: () => { window.open(wa, '_blank', 'noopener'); return false; } }] });
       } }] });
   };
+  // v238 · acta de baja / entrega generada en el gestor: la firma llega a la casilla «Recibe» del acta (se vuelve a generar el PDF)
+  A.firmaCelActa = async (doc, ent, tipo) => {
+    let previas = []; try { previas = await S.list('firmas_remotas', { documento_id: doc.id }); } catch (e) { if (/firmas_remotas|schema cache|does not exist/i.test(e.message || '')) { toast('Falta ejecutar supabase/firma_remota.sql en Supabase', true); return; } }
+    const a0 = doc.firma_info?.acta || {}, nomTipo = tipo === 'baja' ? 'acta de baja' : 'acta de entrega';
+    modal({ titulo: `Firma en el celular · ${doc.nombre.replace(/\.pdf$/i, '')}`, size: 'sm',
+      cuerpo: `<form class="form" onsubmit="return false"><p class="muted" style="margin:0 0 8px">Se crea un enlace para que quien recibe vea el ${nomTipo} y firme con el dedo desde su celular, aunque esté lejos. Su firma, nombre y cargo quedan en la casilla <b>«Recibe»</b> del acta (en la carpeta de cada equipo del acta).</p>
+        ${a0.firma_recibe ? '<p class="pill warn" style="display:inline-block">Esta acta ya tiene firma de quien recibe; la nueva la reemplaza.</p>' : ''}
+        ${f.input('para', 'Nombre de quien firma', a0.recibe_nombre || '')}${f.input('cel', 'Celular para enviar por WhatsApp (opcional)', '', { type: 'tel' })}${f.sel('dias', 'El enlace vence en', [['1', '1 día'], ['3', '3 días'], ['7', '7 días']], '7')}
+        ${previas.length ? `<p class="muted" style="font-size:.82rem">Enlaces anteriores de esta acta: ${previas.length}.</p>` : ''}</form>`,
+      acciones: [...(previas.length ? [{ t: `Enlaces (${previas.length})`, fn: () => { A.listaFirmasCel(doc, previas); return false; } }] : []), { t: 'Cancelar' }, { t: 'Crear enlace', cls: 'pri', fn: async (mm) => {
+        const v = leer(mm.body); const dias = +v.dias || 7;
+        const url_pdf = await S.enlace(doc.archivo, dias * 86400, doc.nombre).catch(() => null);
+        const tk = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
+        await S.insert('firmas_remotas', { token: tk, documento_id: doc.id, entidad_id: ent.id, nombre_doc: doc.nombre.replace(/\.pdf$/i, ''), url_pdf, pos: { acta: tipo }, para: v.para || null, creado_por: st.perfil?.usuario, expira: new Date(Date.now() + dias * 86400000).toISOString() });
+        S.log('ENVIO', 'documentos', doc.id, `Enlace de firma en el celular · ${doc.nombre}${v.para ? ' para ' + v.para : ''}`);
+        const link = new URL(`firma.html?t=${tk}`, location.href).href;
+        const texto = `Hola${v.para ? ' ' + v.para.split(' ')[0] : ''}, IBCOL le envía el ${nomTipo} No. ${a0.numero || ''} de ${ent.razon_social} para su revisión y firma como quien recibe. Ábrala aquí y firme desde su celular: ${link}`;
+        const tel = String(v.cel || '').replace(/\D/g, ''); const wa = `https://wa.me/${tel ? (tel.length === 10 ? '57' + tel : tel) : ''}?text=${encodeURIComponent(texto)}`;
+        modal({ titulo: 'Enlace de firma listo', size: 'sm', cuerpo: `<p>Envíe este enlace a quien debe firmar. Vence en ${dias} día(s).</p><input class="input" readonly value="${h(link)}" style="width:100%;font-size:.85rem" onclick="this.select()">
+          <p class="muted" style="font-size:.85rem;margin-top:8px">Cuando firme, le llega un aviso a Telegram y la firma pasa sola al acta la próxima vez que usted abra el Panel de control (o con «Aplicar firmas recibidas»).</p>`,
+          acciones: [{ t: 'Copiar enlace', fn: () => { navigator.clipboard?.writeText(link); toast('Enlace copiado'); return false; } }, { t: 'Enviar por WhatsApp', cls: 'pri', fn: () => { window.open(wa, '_blank', 'noopener'); return false; } }] });
+      } }] });
+  };
   A.listaFirmasCel = (d, l) => {
     const est = (x) => x.aplicado ? '<span class="pill ok">Firmado y aplicado</span>' : x.estado === 'firmado' ? '<span class="pill warn">Firmado · por aplicar</span>' : new Date(x.expira) < new Date() ? '<span class="pill">Vencido</span>' : '<span class="pill">Pendiente</span>';
     modal({ titulo: `Firmas en el celular · ${d.nombre}`, size: 'wide', cuerpo: `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Creado</th><th>Para</th><th>Estado</th><th>Firmó</th><th></th></tr></thead><tbody>${l.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((x) => `<tr><td>${h(new Date(x.created_at).toLocaleString('es-CO'))}</td><td>${h(x.para || '—')}</td><td>${est(x)}</td><td>${h([x.firmante?.nombre, x.firmante?.cargo].filter(Boolean).join(' · ') || '—')}</td>
@@ -314,6 +337,7 @@ window.APP = (() => {
             await S.update('firmas_remotas', x.id, { aplicado: true });
             S.log('FIRMA', 'mantenimientos', m.id, `Recibido a satisfacción (celular): ${x.firmante?.nombre || ''} · reporte ${m.numero || ''}`); n++; continue;
           }
+          if (x.pos?.acta && x.documento_id && A.aplicarFirmaActa) { if (await A.aplicarFirmaActa(x)) { await S.update('firmas_remotas', x.id, { aplicado: true }); n++; } continue; }
           const d = await S.get('documentos', x.documento_id); if (!d) { await S.update('firmas_remotas', x.id, { aplicado: true }); continue; }
           const b = await S.fileBlob(d.archivo);
           const fh = new Date(x.firmado_at || Date.now()).toLocaleString('es-CO');
