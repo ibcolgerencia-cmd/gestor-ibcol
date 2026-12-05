@@ -260,7 +260,7 @@
     let h1 = 0x811c9dc5, h2 = 0x01000193; for (let i = 0; i < txt.length; i++) { h1 = Math.imul(h1 ^ txt.charCodeAt(i), 16777619); h2 = Math.imul(h2 ^ txt.charCodeAt(i), 2246822519); }
     return ((h1 >>> 0).toString(16) + (h2 >>> 0).toString(16)).padEnd(16, '0');
   }
-  const contenidoFirmado = (reg) => { const { firma_digital, ...datos } = reg.datos || {}; return canon({ tipo: reg.tipo, numero: reg.numero, fecha: reg.fecha, equipo_id: reg.equipo_id, datos, realizo: !!reg.firma_realizo, recibe: !!reg.firma_recibe }); };
+  const contenidoFirmado = (reg) => { const { firma_digital, archivado, ...datos } = reg.datos || {}; return canon({ tipo: reg.tipo, numero: reg.numero, fecha: reg.fecha, equipo_id: reg.equipo_id, datos, realizo: !!reg.firma_realizo, recibe: !!reg.firma_recibe }); };
   const codigo = (hex) => hex.slice(0, 16).toUpperCase().match(/.{4}/g).join('-');
   A.firmarDigital = async (reg) => ({ por: st.perfil?.usuario || '', nombre: st.emp.responsable || '', cargo: st.emp.cargo || '', fecha: new Date().toISOString(), hash: codigo(await sha256(contenidoFirmado(reg))) });
   A.verificarFirma = async (reg) => { const fd = reg.datos?.firma_digital; if (!fd) return null; await S.completar('mantenimientos', reg); return codigo(await sha256(contenidoFirmado(reg))) === fd.hash; };

@@ -942,7 +942,12 @@
           <td><div class="row-actions"><button class="icon-btn" data-act="ver_${tipo}" data-id="${m.id}" aria-label="Ver PDF">${I.pdf}</button>${esProp() && firmable ? `<button class="icon-btn" data-act="firmar_${tipo}" data-id="${m.id}" aria-label="Firmar digitalmente" title="Firmar digitalmente">${I.firma}</button>` : ''}${esProp() && firmable ? `<button class="icon-btn" data-act="cel_${tipo}" data-id="${m.id}" aria-label="Enviar para firmar en el celular" title="Enviar a quien recibe para firmar en el celular (Recibido a satisfacción)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9 15c1.2-1.6 2.2-1.6 3 0s1.8 1.6 3 0"/><path d="M11 18.5h2"/></svg></button>` : ''}${esProp() ? `<button class="icon-btn" data-act="edit_${tipo}" data-id="${m.id}" aria-label="Editar">${I.edit}</button><button class="icon-btn bad" data-act="del_${tipo}" data-id="${m.id}" aria-label="Eliminar">${I.del}</button>` : ''}</div></td></tr>`).join('')}
       </tbody></table></div>` : '<div class="empty">Aún no hay reportes registrados.</div>'}</section>`;
     A.acts({
-      [`nuevo_${tipo}`]: () => A.formMto({ eq, ent, cons: c, tipo }),
+      [`nuevo_${tipo}`]: async () => {
+        // v239: al hacer el siguiente reporte, el vigente (el más reciente) se guarda en PDF en «Archivos» (subcarpeta del año) y el preventivo nuevo trae su información
+        const ult = tipo === 'metrologia' ? null : mtos[0];
+        if (ult) { try { await A.archivarMto(ult, eq, ent, c); } catch (e) { console.warn('archivar reporte', e); toast('No se pudo guardar el reporte anterior en Archivos: ' + (e.message || e), true); } }
+        A.formMto({ eq, ent, cons: c, tipo, pre: tipo === 'preventivo' && ult ? A.preDeMto(ult) : null });
+      },
       [`ver_${tipo}`]: (d) => A.verMto(mtos.find((m) => m.id === d.id), eq, ent, c),
       [`edit_${tipo}`]: (d) => A.formMto({ eq, ent, cons: c, tipo, m: mtos.find((m) => m.id === d.id) }),
       [`firmar_${tipo}`]: (d) => A.firmarReporte(mtos.find((m) => m.id === d.id), eq, ent, c),
@@ -1247,6 +1252,27 @@
       return;
     }
     agregar(k, /[.!?:]$/.test(t) ? t : `${t}.`, false);
+  };
+  // v239 · datos del último reporte que pasan al siguiente (sin firmas, fotos, partes ni notas de ese mes)
+  A.preDeMto = (m) => { const d = { ...(m.datos || {}) };
+    ['firma_digital', 'firma_recibe_fecha', 'firma_recibe_via', 'recibe_cedula', 'archivado', 'fotos', 'partes', 'repuestos', 'nota', 'notas', 'reporte_dano_id', 'dano_id'].forEach((k) => delete d[k]); return d; };
+  // v239 · guarda el PDF del reporte en Archivos del equipo (subcarpeta del año del reporte: la existente que tenga el año, o «MANTENIMIENTOS AAAA»); una sola vez por reporte
+  A.archivarMto = async (m, eq, ent, cons) => {
+    await S.completar('mantenimientos', m);
+    const carpeta = m.tipo === 'correctivo' ? 'mto_correctivo' : 'mto_preventivo';
+    const docs = await S.list('documentos', { entidad_id: ent.id, equipo_id: eq.id, carpeta });
+    if (m.datos?.archivado && docs.some((d) => d.id === m.datos.archivado)) return null;
+    const y = String(m.fecha || UI.hoy()).slice(0, 4);
+    const subs = [...new Set(docs.map((d) => String(d.subcarpeta || '').split('/')[0]).filter(Boolean))];
+    const sub = subs.find((x) => x.includes(y) && /mant|mto|mtto|prevent|correct/i.test(x)) || subs.find((x) => x.includes(y)) || `${m.tipo === 'correctivo' ? 'CORRECTIVOS' : 'MANTENIMIENTOS'} ${y}`;
+    const fmt = st.fmt[m.tipo === 'correctivo' ? 'mto_correctivo' : 'mto_preventivo'];
+    const blob = await (m.tipo === 'correctivo' ? FMT.mtoCorrectivo : FMT.mtoPreventivo)({ m, eq, ent, cons, fmt });
+    const f = String(m.fecha || UI.hoy()).split('-').reverse().join('_');
+    const nombre = `${m.numero || ''} REPORTE MANTENIMIENTO ${m.tipo === 'correctivo' ? 'CORRECTIVO' : 'PREVENTIVO'} ${eq.codigo_inv || eq.nombre} ${f}.pdf`.trim();
+    const nd = await A.guardarPDF({ blob, nombre, entidad_id: ent.id, equipo_id: eq.id, carpeta, subcarpeta: sub });
+    if (nd?.id) { await S.update('documentos', nd.id, { fecha_documento: m.fecha || UI.hoy(), firmado: !!m.datos?.firma_digital }); await S.update('mantenimientos', m.id, { datos: { ...(m.datos || {}), archivado: nd.id } }); }
+    S.log('CREAR', 'documentos', nd?.id, `Reporte ${m.numero || ''} guardado en Archivos › ${sub}`);
+    toast(`Reporte ${m.numero || ''} guardado en Archivos › ${sub}`); return nd;
   };
   A.formMto = async ({ eq, ent, cons, tipo, m = null, nota = null, fecha: fechaIni = null, pre = null, alGuardar = null }) => {
     if (m) await S.completar('mantenimientos', m); // las firmas no vienen en las listas
