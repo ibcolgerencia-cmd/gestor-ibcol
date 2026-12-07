@@ -750,8 +750,9 @@ window.PDF = (() => {
     const yy = Math.min(Math.max(14, height - yRel * height - h / 2), height - h);
     p.drawImage(img, { x, y: yy, width: w, height: h });
     const font = await pdf.embedFont(StandardFonts.Helvetica);
-    p.drawText(nombre || '', { x, y: yy - 8, size: 7, font, color: rgb(0.15, 0.15, 0.15) });
-    p.drawText(detalle || '', { x, y: yy - 16, size: 6, font, color: rgb(0.35, 0.35, 0.35) });
+    const wa = (t) => [...String(t || '').replace(/μ/g, 'µ')].map((c) => { try { font.encodeText(c); return c; } catch { const n = c.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); try { font.encodeText(n); return n; } catch { return '?'; } } }).join('');
+    p.drawText(wa(nombre), { x, y: yy - 8, size: 7, font, color: rgb(0.15, 0.15, 0.15) });
+    p.drawText(wa(detalle), { x, y: yy - 16, size: 6, font, color: rgb(0.35, 0.35, 0.35) });
     return new Blob([await pdf.save()], { type: 'application/pdf' });
   }
 

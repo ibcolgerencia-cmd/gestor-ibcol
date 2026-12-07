@@ -21,7 +21,10 @@ window.FMT = (() => {
   const limpiar = (t, font) => {
     let s = String(t).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/\t/g, ' ');
     let out = '';
-    for (const ch of s) { try { font.encodeText(ch); out += ch; } catch { out += ch.normalize('NFD').replace(/[̀-ͯ]/g, '') || '?'; } }
+    // v243: letras griegas y símbolos frecuentes en hojas de vida (µ, Ω, °, ±…) se pasan a su equivalente; lo que la fuente no tenga sale «?» y nunca detiene el PDF
+    const EQ = { 'μ': 'µ', 'Ω': 'Ohm', 'Δ': 'D', 'α': 'a', 'β': 'b', 'γ': 'g', 'λ': 'l', 'π': 'pi', 'σ': 's', '√': 'raiz', '∞': 'inf', '≈': '~', '≠': '<>', '→': '->', '←': '<-', '•': '-', '–': '-', '—': '-', '…': '...', '℃': '°C', '™': 'TM', '\u00A0': ' ' };
+    const ok = (c) => { try { font.encodeText(c); return true; } catch { return false; } };
+    for (const ch of s) { if (ok(ch)) { out += ch; continue; } const alt = EQ[ch] ?? ch.normalize('NFD').replace(/[̀-ͯ]/g, ''); out += alt && [...alt].every(ok) ? alt : (ch.trim() ? '?' : ' '); }
     return out;
   };
 
