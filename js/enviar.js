@@ -42,7 +42,7 @@
     const mem = recordado()[ent?.id || 'general'] || {};
     const saludo = ent?.representante ? `Cordial saludo, ${ent.representante}.` : 'Cordial saludo.';
     const nomDoc = String(nombre || 'documento.pdf');
-    const textoBase = (dias) => `${saludo}\n\n${st.emp?.nombre || 'IBCOL Ingeniería Biomédica de Colombia'} le comparte el documento «${nomDoc.replace(/\.pdf$/i, '')}»${ent?.razon_social ? ` de ${ent.razon_social}` : ''}.\n\nPuede verlo y descargarlo en este enlace seguro (válido por ${dias} ${dias === 1 ? 'día' : 'días'}):\n[ENLACE]\n\n${st.emp?.responsable || ''}${st.emp?.cargo ? ' · ' + st.emp.cargo : ''}\n${st.emp?.nombre || 'IBCOL'} · ${[st.emp?.telefono, st.emp?.email].filter(Boolean).join(' · ')}`;
+    const textoBase = (dias) => `${saludo}\n\n${st.emp?.nombre || 'IBCOL Ingeniería Biomédica de Colombia'} le comparte el documento «${nomDoc.replace(/\.pdf$/i, '')}»${ent?.razon_social ? ` de ${ent.razon_social}` : ''}.\n\nPuede verlo y descargarlo en este enlace seguro (válido por ${dias} ${dias === 1 ? 'día' : 'días'}):\n[ENLACE]\n\nMiller Albeiro Navia · Gerente\n${st.emp?.nombre || 'IBCOL'} · ${[st.emp?.telefono, st.emp?.email].filter(Boolean).join(' · ')}`;
     const puedeCompartirArchivo = !!(navigator.canShare && navigator.share && window.File);
     let enlace = null, enlaceDias = null, archivoRuta = archivo, textoEditado = false;
     const m = modal({
