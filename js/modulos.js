@@ -1296,9 +1296,16 @@
     // protocolo del equipo (Google + IA o manuales): pre-llena los reportes nuevos
     const pm = !m && tipo === 'preventivo' ? eq.hv?.protocolo_mto : null;
     const pruebasIni = d.pruebas || (pm?.pruebas?.length ? pm.pruebas : fp.pruebas || []).map((p) => ({ item: p, r: 'Pasa' }));
-    const actsSel = d.actividades || (pm?.actividades?.length ? pm.actividades : fp.actividades);
-    const actsTodas = [...new Set([...(d.actividades || []), ...(pm?.actividades || []), ...(fp.actividades || [])])];
-    const herrSel = d.herramientas || (pm?.herramientas?.length ? (fp.herramientas || []).filter((x) => pm.herramientas.some((y) => y.toLowerCase().includes(x.toLowerCase()) || x.toLowerCase().includes(y.toLowerCase()))) : []);
+    // v241: producto de limpieza y desinfección de IBCOL, siempre presente (y marcado en los reportes preventivos nuevos)
+    const EUC_ACT = 'Limpieza y desinfección con Eucida Advanced', EUC_H = 'Eucida Advanced', EUC_REP = 'Eucida Advanced (limpieza y desinfección)';
+    const conEuc = (l, x) => (l.some((y) => /eucida/i.test(y)) ? l : [x, ...l]);
+    let actsSel = d.actividades || (pm?.actividades?.length ? pm.actividades : fp.actividades);
+    if (!m && tipo === 'preventivo') actsSel = conEuc(actsSel || [], EUC_ACT).slice(0, 12);
+    const actsTodas = tipo === 'preventivo' ? conEuc([...new Set([...(d.actividades || []), ...(pm?.actividades || []), ...(fp.actividades || [])])], EUC_ACT) : [...new Set([...(d.actividades || []), ...(pm?.actividades || []), ...(fp.actividades || [])])];
+    let herrSel = d.herramientas || (pm?.herramientas?.length ? (fp.herramientas || []).filter((x) => pm.herramientas.some((y) => y.toLowerCase().includes(x.toLowerCase()) || x.toLowerCase().includes(y.toLowerCase()))) : []);
+    const herrTodas = [...new Set([...(fp.herramientas || []), EUC_H, ...(d.herramientas || [])])];
+    if (!m && tipo === 'preventivo' && !herrSel.includes(EUC_H)) herrSel = [...herrSel, EUC_H];
+    const repIni = d.repuestos || (!m && tipo === 'preventivo' ? [{ d: EUC_REP, c: 1 }] : []);
     const obsBase = d.observaciones ?? (pm?.observaciones || '');
     const obsIni = notaAuto?.texto && !obsBase.includes(notaAuto.texto) ? [notaAuto.texto, obsBase].filter(Boolean).join('\n') : obsBase;
     const val = d.valoracion || (m ? [] : ['Equipo queda en funcionamiento', 'Equipo encontrado en servicio', 'Servicio concluido']);
@@ -1322,7 +1329,7 @@
         ${f.sel('resultado', 'Resultado', ['Conforme', 'No conforme'], d.resultado)}${f.area('mediciones', 'Resultados de la verificación / mediciones', d.mediciones, { rows: 3 })}${f.input('proxima', 'Próxima calibración', d.proxima || UI.sumarMeses(UI.hoy(), CAT.PERIODICIDAD[eq.periodicidad_metro] || 12), { type: 'date' })}
         <div class="field full"><span class="lbl">Adjuntar certificado (PDF) — se guarda en la carpeta Metrología con alerta de vencimiento</span><input type="file" accept="application/pdf,image/*" data-cert></div></div></fieldset>` : ''}
       ${tipo !== 'metrologia' ? `<fieldset><legend>3. Estado de valoración</legend>${f.checks('valoracion', '', CAT.VALORACION, val)}</fieldset>
-        <fieldset><legend>4. Herramienta, insumos y repuestos</legend>${tipo === 'preventivo' ? `<div data-herr-box>${f.checks('herramientas', 'Herramientas e insumos', fp.herramientas || [], herrSel)}</div>` : ''}<span class="lbl">Partes utilizadas (insumos o repuestos)</span>${rep('repuestos', [{ k: 'd', ph: 'Descripción', w: '3fr' }, { k: 'c', ph: 'Cant.', type: 'number' }], d.repuestos || [])}${UI.dictarBtn('repuestos', 'Dictar partes')}<p class="muted mic-ayuda">Ejemplo: «dos fusibles de 2 amperios, un filtro de aire». Cada parte queda en una fila con su cantidad.</p></fieldset>` : ''}
+        <fieldset><legend>4. Herramienta, insumos y repuestos</legend>${tipo === 'preventivo' ? `<div data-herr-box>${f.checks('herramientas', 'Herramientas e insumos', herrTodas, herrSel)}</div>` : ''}<span class="lbl">Partes utilizadas (insumos o repuestos)</span>${rep('repuestos', [{ k: 'd', ph: 'Descripción', w: '3fr' }, { k: 'c', ph: 'Cant.', type: 'number' }], repIni)}${UI.dictarBtn('repuestos', 'Dictar partes')}<p class="muted mic-ayuda">Ejemplo: «dos fusibles de 2 amperios, un filtro de aire». Cada parte queda en una fila con su cantidad.</p></fieldset>` : ''}
       ${notasCr.length ? `<div class="notas-rep"><span class="lbl">Anotaciones del cronograma${notaAuto ? ` — la de ${CAT.MESES[notaAuto.mes - 1]} ${notaAuto.anio} ya se pasó a Observaciones` : ''}</span>${notasCr.map((n, i) => `<div class="nota-rep"><b>${CAT.MESES[n.mes - 1]} ${n.anio}:</b> <span>${h(n.texto)}</span> <button type="button" class="btn sm" data-addnota="${i}">Agregar a observaciones</button></div>`).join('')}</div>` : ''}
       <div class="fields">${f.area('observaciones', '5. Observaciones generales', tipo !== 'correctivo' && !m ? obsIni : d.observaciones, { rows: 3 })}</div>${UI.dictarBtn('observaciones', 'Dictar observaciones')}${UI.dictadoSoportado ? '<p class="muted mic-ayuda">Dictado por voz: pulse el micrófono, hable y púlselo de nuevo para terminar. Diga «punto», «coma» o «siguiente» (nueva línea). Necesita internet y permiso del micrófono.</p>' : '<p class="muted mic-ayuda">Para dictar por voz abra el gestor en Chrome o Edge (o Safari en iPhone).</p>'}
       ${tipo !== 'metrologia' ? `<fieldset><legend>Firmas</legend><div class="fields">${f.input('recibe_nombre', 'Recibido a satisfacción: nombre', d.recibe_nombre)}${f.input('recibe_cargo', 'Cargo', d.recibe_cargo)}</div>
@@ -1360,8 +1367,8 @@
             const ACT_LBL = 'Actividades de mantenimiento (máximo 12 en el formato)';
             if (x.pruebas.length) mm.body.querySelector('[data-pruebas-box]').innerHTML = rep('pruebas', [{ k: 'item', ph: 'Prueba', w: '3fr' }, { k: 'r', ph: 'Resultado', opts: ['Pasa', 'No pasa', 'N/A'] }], x.pruebas.map((p) => ({ item: p, r: 'Pasa' })));
             if (x.actividades.length) {
-              const todas = [...new Set([...x.actividades, ...(fp.actividades || [])])];
-              mm.body.querySelector('[data-acts-box]').innerHTML = f.checks('actividades', ACT_LBL, todas, x.actividades);
+              const todas = conEuc([...new Set([...x.actividades, ...(fp.actividades || [])])], EUC_ACT), selIA = conEuc(x.actividades, EUC_ACT).slice(0, 12);
+              mm.body.querySelector('[data-acts-box]').innerHTML = f.checks('actividades', ACT_LBL, todas, selIA);
             }
             const hb = mm.body.querySelector('[data-herr-box]');
             if (hb && x.herramientas.length) hb.querySelectorAll('input[name=herramientas]').forEach((i) => { if (x.herramientas.some((y) => y.toLowerCase().includes(i.value.toLowerCase()) || i.value.toLowerCase().includes(y.toLowerCase()))) i.checked = true; });
