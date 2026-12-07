@@ -1253,6 +1253,16 @@
     }
     agregar(k, /[.!?:]$/.test(t) ? t : `${t}.`, false);
   };
+  // v242 · «Limpieza y desinfección … con Eucida Advanced» con la frecuencia del equipo (Protocolos › Limpieza de la entidad, o la tabla de IBCOL por tipo de equipo)
+  A.fraseLimpieza = (eq, ent) => {
+    const P = A.PROT || {}, n = String(eq.nombre || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    const o = (ent?.config?.prot?.limpieza || {})[n] || {}, k = (P.KB_LIMPIEZA || []).find(([re]) => re.test(n));
+    const fr = String(o.frec || (k ? k[2] : 'Diario') || 'Diario').trim().replace(/\.$/, '');
+    const simple = /^(despu[eé]s de cada (paciente|uso|procedimiento|transporte)|diari[oa]|semanal)( y (despu[eé]s de cada paciente|ante derrames))?$/i.test(fr);
+    if (!simple) return `Limpieza y desinfección con Eucida Advanced: ${fr.charAt(0).toLowerCase() + fr.slice(1)}.`;
+    const t = fr.replace(/^diari[oa]/i, 'diaria').replace(/^semanal/i, 'semanal').replace(/^Despu/, 'despu');
+    return `Limpieza y desinfección ${t} con Eucida Advanced.`;
+  };
   // v239 · datos del último reporte que pasan al siguiente (sin firmas, fotos, partes ni notas de ese mes)
   A.preDeMto = (m) => { const d = { ...(m.datos || {}) };
     ['firma_digital', 'firma_recibe_fecha', 'firma_recibe_via', 'recibe_cedula', 'archivado', 'fotos', 'partes', 'repuestos', 'nota', 'notas', 'reporte_dano_id', 'dano_id'].forEach((k) => delete d[k]); return d; };
@@ -1307,7 +1317,9 @@
     if (!m && tipo === 'preventivo' && !herrSel.includes(EUC_H)) herrSel = [...herrSel, EUC_H];
     const repIni = d.repuestos || (!m && tipo === 'preventivo' ? [{ d: EUC_REP, c: 1 }] : []);
     const obsBase = d.observaciones ?? (pm?.observaciones || '');
-    const obsIni = notaAuto?.texto && !obsBase.includes(notaAuto.texto) ? [notaAuto.texto, obsBase].filter(Boolean).join('\n') : obsBase;
+    let obsIni = notaAuto?.texto && !obsBase.includes(notaAuto.texto) ? [notaAuto.texto, obsBase].filter(Boolean).join('\n') : obsBase;
+    // v242: frecuencia de limpieza y desinfección según el tipo de equipo (protocolo de limpieza de la entidad o la tabla de IBCOL)
+    if (!m && tipo === 'preventivo' && !/eucida/i.test(obsIni)) obsIni = [obsIni.trim(), A.fraseLimpieza(eq, ent)].filter(Boolean).join(obsIni.trim() && !/[.:]$/.test(obsIni.trim()) ? '. ' : ' ');
     const val = d.valoracion || (m ? [] : ['Equipo queda en funcionamiento', 'Equipo encontrado en servicio', 'Servicio concluido']);
     const titulo = { preventivo: 'Mantenimiento preventivo', correctivo: 'Mantenimiento correctivo', metrologia: 'Metrología / calibración' }[tipo];
     const fotosV = (d.fotos || []).map((x) => ({ ...x })), fotosN = [];
