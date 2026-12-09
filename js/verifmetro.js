@@ -40,11 +40,11 @@
     y = doc.lastAutoTable.finalY + 3;
     const body = filas.length ? filas.map((r) => [r.equipo, r.marca, r.modelo, r.serie, r.ubicacion, r.certificado, r.fecha ? fF(r.fecha) : '', r.magnitud, r.unidad, r.rango, r.puntos, r.emp, r.error, r.conformidad, r.obs].map((x) => sn(x || '')))
       : Array.from({ length: vacias }, () => COLS.map(() => ''));
-    const anchos = [26, 17, 15, 15, 17, 16, 15, 16, 12, 18, 18, 16, 17, 18, 0];
+    const anchos = [22, 14, 13, 14, 15, 17, 16, 15, 11, 17, 16, 14, 15, 15, 0];
     const cs = {}; anchos.forEach((w, i) => { if (w) cs[i] = { cellWidth: w }; });
     doc.autoTable({ startY: y, theme: 'grid', margin: { left: M, right: M, bottom: 26, top: 38 }, head: [COLS], body, rowPageBreak: 'avoid',
       styles: { fontSize: 6.6, cellPadding: 1, lineColor: NG, lineWidth: 0.2, textColor: NG, valign: 'middle', halign: 'center', minCellHeight: filas.length ? 0 : 7 },
-      headStyles: { fillColor: CL, textColor: NG, fontStyle: 'bold', fontSize: 6.2 }, columnStyles: cs,
+      headStyles: { fillColor: CL, textColor: NG, fontStyle: 'bold', fontSize: 5.8 }, columnStyles: cs,
       didDrawPage: (d) => { if (d.pageNumber > 1) enc(); } });
     y = doc.lastAutoTable.finalY + 4;
     if (y > doc.internal.pageSize.getHeight() - 52) { doc.addPage(); y = enc(); }
@@ -66,8 +66,9 @@
     const mtos = (await S.list('mantenimientos', { entidad_id: ent.id })).filter((m) => m.tipo === 'metrologia').sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
     return eqs.map((e) => {
       const m = mtos.find((x) => x.equipo_id === e.id), d = m?.datos || {}, rm = (A.medicionesFormato ? A.medicionesFormato(e.nombre || '') : [])[0] || null, c = consDe ? consDe(e) : null;
-      const puntos = rm ? (Array.isArray(rm.p) ? rm.p.filter((x) => String(x).trim() !== '').join(' - ') : rm.p) : '';
-      return { equipo: e.nombre, marca: e.marca, modelo: e.modelo, serie: e.serie, ubicacion: e.ubicacion || c?.nombre || '', certificado: d.certificado || '', fecha: m?.fecha || '', magnitud: d.magnitud || rm?.m || '', unidad: rm?.u || '', rango: e.hv?.i_rangos || e.hv?.rangos || '', puntos, emp: '', error: '', conformidad: /no conform|rechaz/i.test(d.resultado || '') ? 'Rechazada' : d.resultado ? 'Aceptada' : '', obs: rm?.o || '' };
+      // A.medicionesFormato devuelve [{ p: magnitud, c: 'puntos separados por coma', u: unidad }]
+      const puntos = rm ? String(rm.c || '').split(/\s*[,;]\s*/).filter(Boolean).join(' - ') : '';
+      return { equipo: e.nombre, marca: e.marca, modelo: e.modelo, serie: e.serie, ubicacion: e.ubicacion || c?.nombre || '', certificado: d.certificado || '', fecha: m?.fecha || '', magnitud: d.magnitud || rm?.p || '', unidad: rm?.u || '', rango: e.hv?.i_rangos || e.hv?.rangos || '', puntos, emp: '', error: '', conformidad: /no conform|rechaz/i.test(d.resultado || '') ? 'Rechazada' : d.resultado ? 'Aceptada' : '', obs: '' };
     });
   };
 
