@@ -80,8 +80,10 @@
   const fechaDoc = (d) => String(d.fecha_documento || d.created_at || '').slice(0, 10);
   A.ultimoCertificado = async (ent, eq) => {
     const l = (await S.list('documentos', { entidad_id: ent.id, equipo_id: eq.id, carpeta: 'metrologia' })).filter((d) => /\.pdf$/i.test(d.nombre || d.archivo || ''));
-    const cert = l.filter((d) => /certif|calibr|cal\b|verific|metrolog/i.test(d.nombre || ''));
-    return (cert.length ? cert : l).sort((a, b) => fechaDoc(b).localeCompare(fechaDoc(a)) || String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
+    // v252: el último certificado = fecha escrita en el nombre (29_05_2025) o, si no tiene, la fecha del documento; luego el número
+    // inicial más alto («2. …» antes que «1. …») y por último el que se cargó más reciente
+    const fch = (d) => (A.fechaDeNombre ? A.fechaDeNombre(d.nombre) : '') || fechaDoc(d), num = (d) => parseFloat((String(d.nombre || '').match(/^\s*(\d+(?:\.\d+)?)/) || [])[1]) || 0;
+    return l.sort((a, b) => fch(b).localeCompare(fch(a)) || num(b) - num(a) || String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
   };
   const textoPDF = async (d, max = 14000) => {
     const b = await S.fileBlob(d.archivo); const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise; let t = '';
