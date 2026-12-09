@@ -72,14 +72,79 @@
     });
   };
 
+  // ------------------------------------------------------------------ v251 · revisión de certificados con IA
+  // Toma el último certificado PDF cargado en «Información del equipo › Metrología» de cada equipo, lee su texto
+  // y la IA extrae N°, fecha, magnitud, unidad, rango, puntos, error declarado y el error máximo permitido, y declara
+  // la conformidad (error + incertidumbre ≤ EMP). El resultado se guarda en entidades.config.verif_metro_ia[equipo]
+  // para no volver a leer el mismo certificado.
+  const fechaDoc = (d) => String(d.fecha_documento || d.created_at || '').slice(0, 10);
+  A.ultimoCertificado = async (ent, eq) => {
+    const l = (await S.list('documentos', { entidad_id: ent.id, equipo_id: eq.id, carpeta: 'metrologia' })).filter((d) => /\.pdf$/i.test(d.nombre || d.archivo || ''));
+    const cert = l.filter((d) => /certif|calibr|cal\b|verific|metrolog/i.test(d.nombre || ''));
+    return (cert.length ? cert : l).sort((a, b) => fechaDoc(b).localeCompare(fechaDoc(a)) || String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
+  };
+  const textoPDF = async (d, max = 14000) => {
+    const b = await S.fileBlob(d.archivo); const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise; let t = '';
+    for (let p = 1; p <= Math.min(pdf.numPages, 6) && t.length < max; p++) t += `\n[pág. ${p}] ` + (await (await pdf.getPage(p)).getTextContent()).items.map((i) => i.str).join(' ').replace(/\s+/g, ' ');
+    return t.trim().slice(0, max);
+  };
+  A.revisarCertificado = async (ent, eq, { forzar = false } = {}) => {
+    const d = await A.ultimoCertificado(ent, eq); if (!d) return { estado: 'sin_cert' };
+    const cache = ent.config?.verif_metro_ia?.[eq.id]; if (!forzar && cache?.doc_id === d.id && cache.res) return { estado: 'ok', doc: d, res: cache.res, cache: true };
+    let txt = ''; try { txt = await textoPDF(d); } catch { return { estado: 'error', doc: d, msg: 'No se pudo abrir el PDF' }; }
+    if (txt.replace(/\[pág\. \d+\]/g, '').trim().length < 80) return { estado: 'escaneado', doc: d };
+    const instruccion = `Eres ingeniero(a) biomédico(a) y revisas un CERTIFICADO DE CALIBRACIÓN para diligenciar el formato FT-VMEB-029 (lista de chequeo del certificado de calibración).
+Equipo: ${eq.nombre || ''} · marca ${eq.marca || ''} · modelo ${eq.modelo || ''} · serie ${eq.serie || ''}.
+Lee el texto del certificado y responde SOLO un JSON válido, sin texto adicional, con estas claves (texto corto; "" si no aparece):
+{"certificado": "número del certificado", "fecha_calibracion": "AAAA-MM-DD", "laboratorio": "", "serie_certificado": "serie del equipo según el certificado", "magnitud": "ej. Temperatura, Masa, Presión", "unidad": "ej. °C, kg, mmHg", "rango": "rango de medición del equipo", "puntos": "puntos calibrados separados por guion", "error_declarado": "el mayor error (o corrección) en valor absoluto encontrado, con su unidad; si declara incertidumbre agrégala: ej. 0,4 °C (U = 0,2 °C)", "emp": "error máximo permitido: el que declare el certificado o, si no lo trae, el del fabricante o la norma aplicable al tipo de equipo (ej. tensiómetro ±3 mmHg OIML R16; termómetro clínico ±0,1 °C; báscula clase III según OIML R76), con su unidad", "fuente_emp": "certificado | fabricante | norma (cuál)", "conformidad": "Aceptada si el error + la incertidumbre no supera el EMP en ningún punto; Rechazada si lo supera; Revisar si no hay datos suficientes", "observaciones": "máx. 25 palabras: coincidencia de la serie, vigencia, recomendación"}`;
+    let r = null; try { const out = await S.ia({ instruccion, contexto: `CERTIFICADO «${d.nombre}»:\n${txt}` }); r = JSON.parse(((typeof out === 'string' ? out : out?.texto) || '').match(/\{[\s\S]*\}/)?.[0] || 'null'); } catch (e) { return { estado: 'error', doc: d, msg: e.message }; }
+    if (!r) return { estado: 'error', doc: d, msg: 'La IA no devolvió datos' };
+    try { const cfg = { ...(ent.config || {}) }; cfg.verif_metro_ia = { ...(cfg.verif_metro_ia || {}), [eq.id]: { doc_id: d.id, fecha: new Date().toISOString(), res: r } }; if (await A.guardarConfig(ent, cfg)) ent.config = cfg; } catch { /* sin guardar caché */ }
+    return { estado: 'ok', doc: d, res: r };
+  };
+  const filaDeIA = (base, rv) => { if (rv?.estado !== 'ok') return { ...base, obs: [base.obs, rv?.estado === 'sin_cert' ? 'Sin certificado PDF cargado en Metrología' : rv?.estado === 'escaneado' ? `Certificado escaneado (${rv.doc?.nombre}): revisar a mano` : rv?.estado === 'error' ? 'No se pudo revisar el certificado' : ''].filter(Boolean).join(' · ') };
+    const x = rv.res, sv = (k) => String(x[k] || '').trim();
+    return { ...base, certificado: sv('certificado') || base.certificado, fecha: /^\d{4}-\d{2}-\d{2}$/.test(sv('fecha_calibracion')) ? sv('fecha_calibracion') : base.fecha, magnitud: sv('magnitud') || base.magnitud, unidad: sv('unidad') || base.unidad, rango: sv('rango') || base.rango, puntos: sv('puntos') || base.puntos, emp: sv('emp'), error: sv('error_declarado'), conformidad: sv('conformidad') || base.conformidad,
+      obs: [sv('observaciones'), sv('fuente_emp') ? `EMP: ${sv('fuente_emp')}` : '', sv('laboratorio') ? `Lab.: ${sv('laboratorio')}` : ''].filter(Boolean).join(' · ') }; };
+
+  // tabla editable con el resultado de la revisión antes de generar el PDF
+  const revisarYVerificar = async (ent, eqs, consDe, v, firma) => {
+    const base = await A.filasVerifMetro(ent, eqs, consDe), filas = base.map((b) => ({ ...b })), estados = [];
+    const pm = modal({ titulo: 'Revisando certificados con IA…', size: 'sm', cuerpo: '<p data-prog class="muted">Preparando…</p><div class="progress"><div data-bar style="width:0%;height:6px;background:var(--pri,#0a7da0);border-radius:3px"></div></div>', acciones: [] });
+    for (let i = 0; i < eqs.length; i++) {
+      pm.body.querySelector('[data-prog]').textContent = `${i + 1} de ${eqs.length}: ${eqs[i].nombre || ''} ${eqs[i].serie || ''}`; pm.body.querySelector('[data-bar]').style.width = `${Math.round((i / eqs.length) * 100)}%`;
+      let rv; try { rv = await A.revisarCertificado(ent, eqs[i]); } catch (e) { rv = { estado: 'error', msg: e.message }; }
+      estados.push(rv); filas[i] = filaDeIA(base[i], rv);
+    }
+    pm.cerrar();
+    const n = (e) => estados.filter((x) => x.estado === e).length, pill = (c) => (/acept/i.test(c) ? 'ok' : /rechaz/i.test(c) ? 'bad' : 'warn');
+    modal({ titulo: 'Verificación metrológica · resultado de la revisión', size: 'wide',
+      cuerpo: `<p class="muted" style="font-size:.86rem;margin:0 0 8px">${n('ok')} certificado(s) revisado(s) con IA${n('sin_cert') ? ` · ${n('sin_cert')} equipo(s) sin certificado PDF en Metrología` : ''}${n('escaneado') ? ` · ${n('escaneado')} escaneado(s) sin texto (revisar a mano)` : ''}${n('error') ? ` · ${n('error')} con error` : ''}. Revise y corrija lo que haga falta: el resultado es una propuesta y la verificación la firma el responsable.</p>
+        <div class="tbl-wrap"><table class="tbl" style="font-size:.8rem"><thead><tr><th>Equipo</th><th>Certificado</th><th>N° / fecha</th><th>Error declarado</th><th>EMP</th><th>Conformidad</th><th>Observaciones</th></tr></thead><tbody>${filas.map((r, i) => `<tr><td><b>${h(r.equipo || '')}</b><div class="muted">${h([r.marca, r.serie].filter(Boolean).join(' · '))}</div></td>
+          <td>${estados[i].doc ? `<button type="button" class="btn sm" data-vcert="${i}" title="${h(estados[i].doc.nombre)}">Ver PDF</button>${estados[i].cache ? ' <span class="muted" title="Ya revisado antes">✓</span>' : ''}` : '<span class="muted">—</span>'}</td>
+          <td><input data-k="certificado" data-i="${i}" value="${h(r.certificado || '')}" style="width:110px"><input data-k="fecha" data-i="${i}" type="date" value="${h(/^\d{4}-\d{2}-\d{2}$/.test(r.fecha || '') ? r.fecha : '')}" style="width:130px"></td>
+          <td><input data-k="error" data-i="${i}" value="${h(r.error || '')}" style="width:130px"></td><td><input data-k="emp" data-i="${i}" value="${h(r.emp || '')}" style="width:130px"></td>
+          <td><select data-k="conformidad" data-i="${i}">${['', 'Aceptada', 'Rechazada', 'Revisar'].map((o) => `<option ${o === (r.conformidad || '') ? 'selected' : ''}>${o}</option>`).join('')}</select>${r.conformidad ? ` <span class="pill ${pill(r.conformidad)}" style="font-size:.7rem">${h(r.conformidad)}</span>` : ''}</td>
+          <td><textarea data-k="obs" data-i="${i}" rows="2" style="width:220px">${h(r.obs || '')}</textarea></td></tr>`).join('')}</tbody></table></div>`,
+      alAbrir: (m) => { m.body.addEventListener('click', async (e) => { const b = e.target.closest('[data-vcert]'); if (!b) return; const d = estados[+b.dataset.vcert].doc; UI.verPDF({ titulo: d.nombre, blob: await S.fileBlob(d.archivo), nombre: d.nombre }); }); },
+      acciones: [{ t: 'Volver a revisar todo', fn: async () => { const cfg = { ...(ent.config || {}) }; delete cfg.verif_metro_ia; if (await A.guardarConfig(ent, cfg)) ent.config = cfg; revisarYVerificar(ent, eqs, consDe, v, firma); } }, { t: 'Generar PDF', cls: 'pri', fn: (m) => {
+        m.body.querySelectorAll('[data-k]').forEach((el) => { filas[+el.dataset.i][el.dataset.k] = el.value; });
+        const doc = A.pdfVerifMetro(ent, { sede: v.sede, fecha: v.fecha, filas, verifica: { nombre: v.nombre, cargo: v.cargo }, firma });
+        const blob = doc.output('blob'), nombre = `FT-VMEB-029 Verificacion metrologica${v.sede ? ' ' + v.sede : ''} ${String(v.fecha || '').split('-').reverse().join('_')}.pdf`;
+        S.log('CREAR', 'documentos', null, `Verificación metrológica con IA (${n('ok')} certificados) · ${ent.razon_social}`);
+        UI.verPDF({ titulo: 'Verificación metrológica', blob, nombre, extras: A.esProp() ? [{ t: 'Guardar en la carpeta', fn: async () => { await A.guardarPDF({ blob, nombre, entidad_id: ent.id, equipo_id: null, carpeta: 'cronogramas', subcarpeta: `${v.sede ? v.sede + '/' : ''}CRONOGRAMA METROLOGÍA/VERIFICACIÓN METROLÓGICA` }); toast('Guardado en 2. Cronogramas › Cronograma metrología › Verificación metrológica'); } }] : [] });
+        return false;
+      } }] });
+  };
+
   // ventana: elegir en blanco o con equipos; vista previa y guardar en la carpeta del cronograma de metrología
   A.formVerifMetro = ({ ent, eqs = [], consDe = null, sede = '' }) => {
     const emp = st.emp || {};
     modal({ titulo: 'Verificación metrológica · FT-VMEB-029', size: 'sm',
-      cuerpo: `<form class="form" onsubmit="return false"><p class="muted" style="font-size:.86rem;margin:0 0 8px">Lista de chequeo del certificado de calibración de ${h(ent.razon_social)}. ${eqs.length ? `Con los equipos se llenan equipo, marca, modelo, serie, ubicación, el último certificado y su fecha, la magnitud, la unidad y los puntos de calibración (formato «Recomendaciones para mediciones»); el error máximo permitido, el error declarado y la conformidad se revisan contra cada certificado.` : ''}</p>
+      cuerpo: `<form class="form" onsubmit="return false"><p class="muted" style="font-size:.86rem;margin:0 0 8px">Lista de chequeo del certificado de calibración de ${h(ent.razon_social)}. ${eqs.length ? `Con los equipos se llenan equipo, marca, modelo, serie, ubicación, el último certificado y su fecha, la magnitud, la unidad y los puntos de calibración. «Revisar certificados con IA» lee el último certificado PDF cargado en Información del equipo › Metrología de cada equipo y propone el error declarado, el error máximo permitido y la conformidad para revisarlos antes del PDF.` : ''}</p>
         <div class="fields">${f.input('sede', 'Sede', sede)}${f.input('fecha', 'Fecha', UI.hoy(), { type: 'date' })}${f.input('nombre', 'Verificación realizada por', emp.responsable || '')}${f.input('cargo', 'Cargo', emp.cargo || 'Ingeniera Biomédica')}</div>
         <label class="checks"><input type="checkbox" name="firma" ${st.firma ? 'checked' : ''}> Incluir la firma de Mi empresa</label></form>`,
-      acciones: [{ t: 'Cancelar' }, { t: 'En blanco', fn: (m) => { generar(m, true); } }, ...(eqs.length ? [{ t: `Con los ${eqs.length} equipos`, cls: 'pri', fn: (m) => { generar(m, false); } }] : [])] });
+      acciones: [{ t: 'Cancelar' }, { t: 'En blanco', fn: (m) => { generar(m, true); } }, ...(eqs.length ? [{ t: `Con los ${eqs.length} equipos`, fn: (m) => { generar(m, false); } }, { t: 'Revisar certificados con IA', cls: 'pri', fn: (m) => { const v = leer(m.body); revisarYVerificar(ent, eqs, consDe, v, v.firma && typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : null); } }] : [])] });
     const generar = async (m, vacio) => {
       const v = leer(m.body), firma = v.firma && typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : null;
       try {
