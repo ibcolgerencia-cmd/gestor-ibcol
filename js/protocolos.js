@@ -422,11 +422,14 @@
     const regs = await regsDe(ent); const ctx = await P.contexto(ent);
     st.protSel = st.protSel || {}; const sel = st.protSel[ent.id] = st.protSel[ent.id] || { k: P.DOCS[0].k, sub: 'contenido', sec: 0 };
     st.protDraft = st.protDraft || {};
-    if (P.DOCS.find((d) => d.k === sel.k)?.oculto) sel.k = 'capacitacion';
+    // pestañas que la entidad no requiere (se quitan desde «Carpetas»: entidades.config.prot_ocultos)
+    const protOc = new Set((ent.config || {}).prot_ocultos || []), docsVis = P.DOCS.filter((d) => !d.oculto && !protOc.has(d.k));
+    if (!docsVis.length) { el.innerHTML = `<section class="panel"><header><h2>Protocolos y programas de ${h(ent.razon_social)}</h2></header><div class="empty">Esta entidad no tiene protocolos ni programas activos.${esProp() ? ' Actívelos en «Carpetas» de la entidad.' : ''}</div></section>`; return; }
+    if (!docsVis.some((d) => d.k === sel.k)) sel.k = docsVis[0].k;
     const regDe = (k) => (regs || []).find((r) => r.periodo === k) || null;
     el.innerHTML = `<section class="panel"><header><div><h2>Protocolos y programas de ${h(ent.razon_social)}</h2><span class="muted" style="font-size:.85rem">Documentos adaptados a la entidad: el texto se ajusta en cada pestaña y las tablas se llenan con su inventario (${ctx.eqs.length} equipos activos), sedes y datos propios.${esProp() ? ' Los cambios solo los puede hacer IBCOL.' : ''}</span></div></header>
       ${regs === null ? '<div class="empty">Falta activar la tabla de registros (supabase/tecnovigilancia.sql).</div>' : ''}
-      <div class="tabs" role="tablist" data-prot-docs style="flex-wrap:wrap">${P.DOCS.filter((d) => !d.oculto).map((d) => `<button type="button" role="tab" class="${d.k === sel.k ? 'on' : ''}" aria-selected="${d.k === sel.k}" data-prot-doc="${d.k}">${h(d.n)}${regDe(d.k)?.datos?.secciones?.length ? ' ●' : ''}</button>`).join('')}</div>
+      <div class="tabs" role="tablist" data-prot-docs style="flex-wrap:wrap">${docsVis.map((d) => `<button type="button" role="tab" class="${d.k === sel.k ? 'on' : ''}" aria-selected="${d.k === sel.k}" data-prot-doc="${d.k}">${h(d.n)}${regDe(d.k)?.datos?.secciones?.length ? ' ●' : ''}</button>`).join('')}</div>
       <div data-prot-panel style="margin-top:14px"></div></section>`;
     const panel = el.querySelector('[data-prot-panel]');
     el.querySelectorAll('[data-prot-doc]').forEach((b) => { b.onclick = async () => { if (dirty() && !(await confirmar('Hay cambios sin guardar en este documento. ¿Cambiar de pestaña y descartarlos?', 'Descartar y cambiar'))) return; delete st.protDraft[`${ent.id}|${sel.k}`]; sel.k = b.dataset.protDoc; sel.sec = 0; el.querySelectorAll('[data-prot-doc]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); pintar(); }; });

@@ -1574,15 +1574,19 @@ window.APP = (() => {
     const sedes = A.sedesDe(await S.list('consultorios', { entidad_id: ent.id }), ent), osd = (ent.config || {}).ocultas_sede || {};
     const porSede = sedes.length > 1 ? `<fieldset style="margin-top:10px"><legend>Por sede (desmarque las carpetas que una sede no necesita)</legend>${sedes.map((sd) => `<details class="cfg-sede"><summary><b>${h(sd)}</b> <small class="muted">${(osd[sd] || []).length ? `${(osd[sd] || []).length} quitada${(osd[sd] || []).length === 1 ? '' : 's'}` : 'todas visibles'}</small></summary><div class="cfg-cols" style="margin-top:6px">${A.carpetasEnt(ent).filter((c) => !OBLIG.has(c.k)).map((c) => `<label class="checks cfg-carp"><input type="checkbox" name="sd" value="${h(sd)}|${c.k}" ${(osd[sd] || []).includes(c.k) ? '' : 'checked'}> ${h(A.nomCarpeta(ent, 'ent', c.k))}</label>`).join('')}</div></details>`).join('')}</fieldset>` : '';
     const lista = (cat, oc, tipo) => cat.map((c) => `<label class="checks cfg-carp"><input type="checkbox" name="${tipo}" value="${c.k}" ${oc.has(c.k) ? '' : 'checked'} ${OBLIG.has(c.k) ? 'disabled' : ''}> ${h(A.nomCarpeta(ent, tipo, c.k))}${OBLIG.has(c.k) ? ' <small class="muted">(siempre visible)</small>' : ''}</label>`).join('');
+    // protocolos y programas (pestañas de la carpeta PROTOCOLOS Y PROGRAMAS) que la entidad requiere
+    const protDocs = ((A.PROT || {}).DOCS || []).filter((d) => !d.oculto), protOc = new Set((ent.config || {}).prot_ocultos || []);
+    const protSet = protDocs.length ? `<fieldset style="margin-top:10px"><legend>Protocolos y programas (desmarque los que la entidad no requiere)</legend><div class="cfg-cols">${protDocs.map((d) => `<label class="checks cfg-carp"><input type="checkbox" name="prot" value="${d.k}" ${protOc.has(d.k) ? '' : 'checked'}> ${h(d.n)} <small class="muted">${h(d.codigo || '')}</small></label>`).join('')}</div></fieldset>` : '';
     modal({
       titulo: `Carpetas de ${ent.razon_social}`, size: 'wide',
       cuerpo: `<form class="form" onsubmit="return false"><p class="muted">Marque las carpetas que usa esta entidad. Las que desmarque se quitan para el propietario y para el cliente. Los archivos que tengan <b>no se borran</b>: vuelven a aparecer si marca la carpeta otra vez.</p>
         <div class="cfg-cols"><fieldset><legend>Carpeta de la entidad</legend>${lista(CAT.CARPETAS_ENTIDAD, ocE, 'ent')}</fieldset>
-        <fieldset><legend>Carpeta de cada equipo</legend>${lista(CAT.CARPETAS_EQUIPO, ocQ, 'eq')}</fieldset></div>${porSede}</form>`,
+        <fieldset><legend>Carpeta de cada equipo</legend>${lista(CAT.CARPETAS_EQUIPO, ocQ, 'eq')}</fieldset></div>${protSet}${porSede}</form>`,
       acciones: [{ t: 'Cancelar' }, { t: 'Guardar', cls: 'pri', fn: async (m) => {
         const marc = (n) => new Set([...m.body.querySelectorAll(`[name=${n}]:checked`)].map((x) => x.value));
         const vE = marc('ent'), vQ = marc('eq');
         const cfg = { ...(ent.config || {}), ocultas_ent: CAT.CARPETAS_ENTIDAD.filter((c) => !OBLIG.has(c.k) && !vE.has(c.k)).map((c) => c.k), ocultas_eq: CAT.CARPETAS_EQUIPO.filter((c) => !OBLIG.has(c.k) && !vQ.has(c.k)).map((c) => c.k), activas_ent: CAT.CARPETAS_ENTIDAD.filter((c) => c.opcional && vE.has(c.k)).map((c) => c.k) };
+        if (protDocs.length) { const vP = marc('prot'); cfg.prot_ocultos = protDocs.filter((d) => !vP.has(d.k)).map((d) => d.k); }
         if (sedes.length > 1) { const vis = new Set([...m.body.querySelectorAll('[name=sd]:checked')].map((x) => x.value)), os = {}; sedes.forEach((sd) => { const l = A.carpetasEnt(ent).filter((c) => !OBLIG.has(c.k) && !vis.has(`${sd}|${c.k}`)).map((c) => c.k); if (l.length) os[sd] = l; }); cfg.ocultas_sede = os; }
         if (!(await guardarConfig(ent, cfg))) return false;
         S.log('EDITAR', 'entidades', ent.id, `Carpetas: ${cfg.ocultas_ent.length + cfg.ocultas_eq.length} quitadas`);
