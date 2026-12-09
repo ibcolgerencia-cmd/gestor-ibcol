@@ -1148,7 +1148,7 @@
         const deSede = cons.filter((c) => (c.sede || null) === (sedeB || null)); const c = await S.insert('consultorios', { entidad_id: base.entidad_id, nombre: nuevoServ.toUpperCase(), sede: sedeB || null, orden: deSede.reduce((mx, x) => Math.max(mx, x.orden || 0), 0) + 1 }); d.consultorio_id = c.id; S.log('CREAR', 'consultorios', c.id, `Servicio ${c.nombre}${sedeB ? ' · ' + sedeB : ''}`); }
       const n = await S.insert('equipos', { ...d, entidad_id: base.entidad_id, hv: {} });
       for (const [tipo, per] of [['mantenimiento', d.periodicidad_mto], ['metrologia', d.periodicidad_metro]]) if (CAT.PERIODICIDAD[per]) await S.insert('cronogramas', { entidad_id: base.entidad_id, equipo_id: n.id, tipo, anio: anioAct, plan: A.planDesde(per, new Date().getMonth() + 1, 2) });
-      toast('Equipo creado y agregado a los cronogramas'); A.go('equipo', { id: n.id });
+      toast(`Equipo ${n.codigo_inv || d.codigo_inv} creado y agregado a los cronogramas`); const y0 = window.scrollY; st.ultEq = n.id; await A.recargar(); if (!document.querySelector('.eq-ultimo')) window.scrollTo(0, y0);
     } }],
   }); };
 
