@@ -241,8 +241,10 @@
   // ------------------------------------------------------------------ vista (pestaña del programa de capacitación)
   st.capEqAnio = st.capEqAnio || {};
   P.capEquipos = async (body, { ent, ctx }) => {
-    const anio = st.capEqAnio[ent.id] || anioAct;
     let regs; try { regs = (await S.list(TB, { entidad_id: ent.id })); } catch (e) { body.innerHTML = '<div class="empty">Falta activar la tabla de registros (supabase/tecnovigilancia.sql).</div>'; return; }
+    // v247: si el año actual no tiene capacitaciones y el siguiente sí, abre en el siguiente
+    const hayEn = (a) => regs.some((r) => r.tipo === 'sesion' && r.datos?.programa === 'equipos' && r.anio === a);
+    const anio = st.capEqAnio[ent.id] || (!hayEn(anioAct) && hayEn(anioAct + 1) ? anioAct + 1 : anioAct);
     const ses = regs.filter((r) => r.tipo === 'sesion' && r.datos?.programa === 'equipos' && r.anio === anio).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
     const tests = regs.filter((r) => r.tipo === 'test');
     const tDe = (s, fz) => tests.filter((t) => t.datos.sesion_id === s.id && (!fz || t.datos.fase === fz));
@@ -254,7 +256,7 @@
         <td><div class="row-actions" style="flex-wrap:wrap"><button class="btn sm" data-ce="pres" data-id="${s.id}">Presentación</button>${d.virtual?.meet ? `<a class="btn sm pri" href="${h(d.virtual.meet)}" target="_blank" rel="noopener" title="Unirse a la capacitación virtual por Google Meet">${A.ICO_MEET || ''} Unirse</a>` : ''}${esProp() ? `<button class="btn sm" data-ce="virtual" data-id="${s.id}" title="Programar la capacitación por Google Meet, enviar la invitación con el pre / post test y tomar fotos de evidencia">${A.ICO_MEET || ''} Virtual (Meet)</button>` : ''}${esProp() ? `<button class="btn sm ${d.enlace?.abierto ? 'pri' : ''}" data-ce="enlace" data-id="${s.id}" title="Enlace para que cada persona responda el pre y post test desde su celular">Enlace pre / post test${d.enlace?.abierto ? ' · abierto' : ''}</button><button class="btn sm" data-ce="aplicar" data-id="${s.id}" title="Diligenciar un test en esta pantalla">Aplicar test</button><button class="btn sm" data-ce="preg" data-id="${s.id}">Preguntas</button>` : ''}<button class="btn sm" data-ce="res" data-id="${s.id}">Resultados</button><button class="btn sm" data-ce="test" data-id="${s.id}">${I.pdf} Test en blanco</button><button class="btn sm" data-ce="asis" data-id="${s.id}">${I.pdf} Asistencia</button><button class="btn sm ${d.estado === 'Ejecutada' ? 'pri' : ''}" data-ce="acta" data-id="${s.id}">${I.pdf} Acta${(d.fotos || []).length ? ` · ${d.fotos.length} foto${d.fotos.length === 1 ? '' : 's'}` : ''}</button>
           ${esProp() ? `<button class="icon-btn" data-ce="edit" data-id="${s.id}" aria-label="Editar">${I.edit}</button><button class="icon-btn bad" data-ce="del" data-id="${s.id}" aria-label="Eliminar">${I.del}</button>` : ''}</div></td></tr>`; };
     body.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start"><div><h3 style="margin:0">Capacitaciones en equipos biomédicos · ${anio}</h3><span class="muted" style="font-size:.85rem">Por cada equipo: presentación, pre y post test (en pantalla o por enlace al celular), lista de asistencia y acta con resultados y evidencia fotográfica. Ejecutadas ${ej} de ${ses.length}${ses.length ? ` (${Math.round((ej / ses.length) * 100)} %)` : ''}.</span></div>
-      <div class="actions"><select data-ce-anio aria-label="Año">${[anioAct + 1, anioAct, anioAct - 1].map((a) => `<option ${a === anio ? 'selected' : ''}>${a}</option>`).join('')}</select><button class="btn" data-ce="crono">${I.pdf} Cronograma</button><button class="btn" data-ce="presLib" title="Descargar la presentación de cualquier equipo o de limpieza y desinfección">Presentaciones</button>${esProp() ? `<button class="btn" data-ce="sugerido">${I.ia} Crear cronograma sugerido</button><button class="btn pri" data-ce="nueva">${I.mas} Capacitación</button>` : ''}</div></div>
+      <div class="actions"><select data-ce-anio aria-label="Año">${[anioAct + 1, anioAct, anioAct - 1].map((a) => `<option ${a === anio ? 'selected' : ''}>${a}</option>`).join('')}</select><button class="btn" data-ce="crono">${I.pdf} Cronograma</button><button class="btn" data-ce="presLib" title="Descargar la presentación de cualquier equipo o de limpieza y desinfección">Presentaciones</button>${esProp() ? `<button class="btn" data-ce="sugerido">${I.ia} Crear cronograma sugerido</button><button class="btn" data-ce="periodicidad" title="Programar las capacitaciones de cada equipo según su periodicidad (mensual, trimestral, semestral, anual…)">${I.edit} Generar desde periodicidad</button><button class="btn pri" data-ce="nueva">${I.mas} Capacitación</button>` : ''}</div></div>
       ${ses.length ? `<div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>Fecha</th><th>Equipo / tema</th><th>Estado</th><th>Asist.</th><th>Pre</th><th>Post</th><th></th></tr></thead><tbody>${ses.map(fila).join('')}</tbody></table></div>` : `<div class="empty" style="margin-top:10px">Sin capacitaciones programadas en ${anio}.${esProp() ? ` Use «Crear cronograma sugerido» para programar ${enInv.length ? enInv.map((c) => c.n.toLowerCase()).join(', ') : 'centrífugas, electrocardiógrafos, electrobisturí, ecógrafos y TENS'}.` : ''}</div>`}`;
     body.querySelector('[data-ce-anio]').onchange = (e) => { st.capEqAnio[ent.id] = +e.target.value; A.recargar(); };
     const S_ = (id) => ses.find((s) => s.id === id);
@@ -266,6 +268,7 @@
         if (acc === 'edit') return formSes(ent, ctx, s, anio, tDe(s));
         if (acc === 'del') { const n = tDe(s).length; if (!(await confirmar(`¿Eliminar la capacitación «${s.datos?.tema}»${n ? ` y sus ${n} test` : ''}? No se puede deshacer.`, 'Eliminar'))) return; for (const t of tDe(s)) await S.remove(TB, t.id); await S.remove(TB, s.id); toast('Capacitación eliminada'); return A.recargar(); }
         if (acc === 'sugerido') return sugerido(ent, ctx, anio, ses);
+        if (acc === 'periodicidad') return desdePeriodicidad(ent, ctx, anio, ses);
         if (acc === 'crono') return verDoc(P.pdfCronoEquipos(ent, anio, ses), `Cronograma de capacitación en equipos ${anio}`, `Cronograma_capacitacion_equipos_${anio}_${slug(ent.razon_social)}.pdf`);
         if (acc === 'pres') return elegirPres(ent, s, ctx, verDoc);
         if (acc === 'presLib') return biblioteca(ent, ctx, verDoc);
@@ -295,6 +298,35 @@
         const ks = [...m.body.querySelectorAll('[name=eq]:checked')].map((x) => x.value), sem = m.body.querySelector('[name=semestral]').checked; if (!ks.length) { toast('Marque al menos un equipo', true); return false; }
         let i = 0; for (const k of ks) { const c = P.CAP_EQ.find((x) => x.k === k); for (const off of sem ? [0, 6] : [0]) { const mes = Math.min(12, 2 + (i % 5) + off); const ya = ses.some((s) => s.datos?.equipo_k === k && +String(s.fecha).slice(5, 7) === mes); if (!ya) await S.insert(TB, datosSes(ent, ctx, c, `${anio}-${String(mes).padStart(2, '0')}-15`)); } i++; }
         toast('Cronograma creado: ajuste fechas, lugar y capacitador'); A.recargar();
+      } }] });
+  };
+  // v247 · generar desde periodicidad: por equipo, cada cuántos meses, mes de inicio y día; crea las capacitaciones del año con su presentación y test
+  const PERIODOS = [['1', 'Mensual'], ['2', 'Bimestral'], ['3', 'Trimestral'], ['4', 'Cuatrimestral'], ['6', 'Semestral'], ['12', 'Anual']];
+  const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const desdePeriodicidad = (ent, ctx, anio, ses) => {
+    const enInvL = P.CAP_EQ.filter((c) => enInvDe(ctx, c).length || !c.re), lista = enInvL.some((c) => c.re) ? enInvL : P.CAP_EQ;
+    const otros = P.CAP_EQ.filter((c) => !lista.includes(c));
+    const filaP = (c, i, marcado) => `<tr><td><label class="checks" style="margin:0"><input type="checkbox" name="eq_${c.k}" ${marcado ? 'checked' : ''}> <b>${h(c.n)}</b></label><div class="muted" style="font-size:.75rem">${enInvDe(ctx, c).length ? enInvDe(ctx, c).length + ' en inventario' : c.re ? 'no está en el inventario' : 'todos los equipos'}</div></td>
+      <td><select name="per_${c.k}">${PERIODOS.map(([v, t]) => `<option value="${v}" ${v === '6' ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td><select name="ini_${c.k}">${MESES.map((m, j) => `<option value="${j + 1}" ${j === (1 + (i % 5)) ? 'selected' : ''}>${m}</option>`).join('')}</select></td>
+      <td><input type="number" name="dia_${c.k}" min="1" max="28" value="15" style="width:64px"></td></tr>`;
+    modal({ titulo: `Generar desde periodicidad · ${anio}`, size: 'wide',
+      cuerpo: `<form class="form" onsubmit="return false"><p class="muted" style="font-size:.88rem;margin:0 0 8px">Elija para cada equipo cada cuánto se capacita, el mes de la primera capacitación y el día. Se crean en ${anio} las capacitaciones que correspondan, cada una con su presentación y las 10 preguntas del pre y post test. No se repiten las que ya existen en ese mes.</p>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Equipo</th><th>Periodicidad</th><th>Primera capacitación</th><th>Día</th></tr></thead><tbody>${lista.map((c, i) => filaP(c, i, true)).join('')}${otros.length ? `<tr><td colspan="4" class="muted" style="font-size:.8rem;padding-top:10px">Otros equipos (no están en el inventario)</td></tr>${otros.map((c, i) => filaP(c, i + lista.length, false)).join('')}` : ''}</tbody></table></div>
+        <label class="checks" style="margin-top:8px"><input type="checkbox" name="reemplazar"> Quitar antes las capacitaciones <b>programadas</b> de esos equipos en ${anio} que no tengan asistentes ni test (las ejecutadas no se tocan)</label>
+        <div class="muted" data-prev style="font-size:.82rem;margin-top:6px"></div></form>`,
+      alAbrir: (m) => { const prev = () => { let n = 0; P.CAP_EQ.forEach((c) => { if (!m.body.querySelector(`[name=eq_${c.k}]`)?.checked) return; const per = +m.body.querySelector(`[name=per_${c.k}]`).value, ini = +m.body.querySelector(`[name=ini_${c.k}]`).value; for (let mes = ini; mes <= 12; mes += per) n++; }); m.body.querySelector('[data-prev]').textContent = `Se crearán hasta ${n} capacitaciones en ${anio}.`; }; m.body.addEventListener('change', prev); prev(); },
+      acciones: [{ t: 'Cancelar' }, { t: 'Generar', cls: 'pri', fn: async (m) => {
+        const sel = P.CAP_EQ.filter((c) => m.body.querySelector(`[name=eq_${c.k}]`)?.checked); if (!sel.length) { toast('Marque al menos un equipo', true); return false; }
+        const reemplazar = m.body.querySelector('[name=reemplazar]').checked; let borradas = 0, creadas = 0;
+        const tests = reemplazar ? (await S.list(TB, { entidad_id: ent.id, tipo: 'test' })) : [];
+        let actuales = [...ses];
+        if (reemplazar) for (const s of ses) { const d = s.datos || {}; if (!sel.some((c) => c.k === d.equipo_k) || d.estado === 'Ejecutada' || (d.asistentes || []).some((a) => a.nombre) || tests.some((t) => t.datos?.sesion_id === s.id)) continue; await S.remove(TB, s.id); borradas++; actuales = actuales.filter((x) => x.id !== s.id); }
+        for (const c of sel) { const per = +m.body.querySelector(`[name=per_${c.k}]`).value, ini = +m.body.querySelector(`[name=ini_${c.k}]`).value, dia = Math.min(28, Math.max(1, +m.body.querySelector(`[name=dia_${c.k}]`).value || 15));
+          for (let mes = ini; mes <= 12; mes += per) { if (actuales.some((s) => s.datos?.equipo_k === c.k && +String(s.fecha).slice(5, 7) === mes)) continue;
+            await S.insert(TB, datosSes(ent, ctx, c, `${anio}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`, { periodicidad: PERIODOS.find(([v]) => +v === per)[1] })); creadas++; } }
+        S.log('CREAR', TB, null, `Capacitaciones en equipos ${anio} desde periodicidad: ${creadas} creadas${borradas ? `, ${borradas} reemplazadas` : ''}`);
+        toast(`${creadas} capacitación(es) creada(s)${borradas ? ` · ${borradas} programada(s) reemplazada(s)` : ''}`); A.recargar();
       } }] });
   };
   const datosSes = (ent, ctx, c, fecha, extra = {}) => {
