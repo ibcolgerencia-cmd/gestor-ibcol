@@ -68,10 +68,10 @@
   P.temasDe = (ctx) => (ctx.cfg.cap?.temas || []).filter((t) => t.tema && (t.meses || []).length);
   // sugerencias a partir del inventario (sin meses: se agregan solo si se piden)
   P.temasSugeridos = (ctx) => {
-    const l = tipos(ctx).map(([n]) => ({ tema: `Uso seguro, limpieza y cuidados: ${n.toLowerCase()}`, dirigido: 'Personal asistencial que usa el equipo', resp: 'Ingeniería biomédica' }));
-    l.push({ tema: 'Programa institucional de tecnovigilancia: reporte de eventos e incidentes adversos', dirigido: 'Todo el personal asistencial', resp: 'Referente de tecnovigilancia / ingeniería biomédica' });
-    l.push({ tema: 'Protocolo de limpieza y desinfección de equipos biomédicos', dirigido: 'Personal asistencial y de servicios generales', resp: 'Ingeniería biomédica' });
-    if (ctx.eqs.some((e) => /gluc[oó]metro/i.test(e.nombre || ''))) l.push({ tema: 'Control de calidad del glucómetro', dirigido: 'Personal que realiza glucometrías', resp: 'Ingeniería biomédica' });
+    const l = tipos(ctx).map(([n]) => ({ tema: `Uso seguro, limpieza y cuidados: ${n.toLowerCase()}`, dirigido: 'Personal asistencial que usa el equipo', resp: 'Área biomédica' }));
+    l.push({ tema: 'Programa institucional de tecnovigilancia: reporte de eventos e incidentes adversos', dirigido: 'Todo el personal asistencial', resp: 'Referente de tecnovigilancia / área biomédica' });
+    l.push({ tema: 'Protocolo de limpieza y desinfección de equipos biomédicos', dirigido: 'Personal asistencial y de servicios generales', resp: 'Área biomédica' });
+    if (ctx.eqs.some((e) => /gluc[oó]metro/i.test(e.nombre || ''))) l.push({ tema: 'Control de calidad del glucómetro', dirigido: 'Personal que realiza glucometrías', resp: 'Área biomédica' });
     return l.map((t) => ({ ...t, meses: [] }));
   };
 
@@ -238,9 +238,9 @@
         nota(`Cronograma de capacitación continua FT-CCC-012 · vigencia ${new Date().getFullYear()}. Cada sesión se evalúa con pre y post test (FMB-008) y lista de asistencia.`);
       },
       INDICADORES_MTTO: () => {
-        ficha([['Nombre', '% de cumplimiento del mantenimiento preventivo'], ['Objetivo', 'Medir la ejecución del cronograma de mantenimiento preventivo.'], ['Fórmula', '(N.° de mantenimientos preventivos realizados en el periodo / N.° de mantenimientos preventivos programados en el periodo) × 100'], ['Unidad', 'Porcentaje'], ['Meta', '>= 90 %'], ['Periodicidad', 'Semestral'], ['Fuente', 'Cronograma FMB-002 y reportes FMB-004'], ['Responsable', 'Ingeniería biomédica']]);
-        ficha([['Nombre', '% de cumplimiento del mantenimiento correctivo'], ['Objetivo', 'Medir la atención de las solicitudes de mantenimiento correctivo.'], ['Fórmula', '(N.° de mantenimientos correctivos realizados / N.° de mantenimientos correctivos solicitados) × 100'], ['Unidad', 'Porcentaje'], ['Meta', '>= 90 %'], ['Periodicidad', 'Semestral'], ['Fuente', 'Reportes de daño y reportes FMB-005'], ['Responsable', 'Ingeniería biomédica']]);
-        ficha([['Nombre', '% de equipos con calibración vigente'], ['Objetivo', 'Verificar la confiabilidad metrológica de los equipos de medición.'], ['Fórmula', '(N.° de equipos con certificado de calibración vigente / N.° de equipos que requieren calibración) × 100'], ['Unidad', 'Porcentaje'], ['Meta', '100 %'], ['Periodicidad', 'Anual'], ['Fuente', 'Cronograma FMB-003 y certificados'], ['Responsable', 'Ingeniería biomédica']]);
+        ficha([['Nombre', '% de cumplimiento del mantenimiento preventivo'], ['Objetivo', 'Medir la ejecución del cronograma de mantenimiento preventivo.'], ['Fórmula', '(N.° de mantenimientos preventivos realizados en el periodo / N.° de mantenimientos preventivos programados en el periodo) × 100'], ['Unidad', 'Porcentaje'], ['Meta', '>= 90 %'], ['Periodicidad', 'Semestral'], ['Fuente', 'Cronograma FMB-002 y reportes FMB-004'], ['Responsable', 'Área biomédica']]);
+        ficha([['Nombre', '% de cumplimiento del mantenimiento correctivo'], ['Objetivo', 'Medir la atención de las solicitudes de mantenimiento correctivo.'], ['Fórmula', '(N.° de mantenimientos correctivos realizados / N.° de mantenimientos correctivos solicitados) × 100'], ['Unidad', 'Porcentaje'], ['Meta', '>= 90 %'], ['Periodicidad', 'Semestral'], ['Fuente', 'Reportes de daño y reportes FMB-005'], ['Responsable', 'Área biomédica']]);
+        ficha([['Nombre', '% de equipos con calibración vigente'], ['Objetivo', 'Verificar la confiabilidad metrológica de los equipos de medición.'], ['Fórmula', '(N.° de equipos con certificado de calibración vigente / N.° de equipos que requieren calibración) × 100'], ['Unidad', 'Porcentaje'], ['Meta', '100 %'], ['Periodicidad', 'Anual'], ['Fuente', 'Cronograma FMB-003 y certificados'], ['Responsable', 'Área biomédica']]);
       },
       INDICADORES_CAP: () => {
         ficha([['Nombre', '% de cumplimiento del plan de capacitación'], ['Fórmula', '(N.° de capacitaciones realizadas / N.° de capacitaciones programadas) × 100'], ['Meta', '>= 80 %'], ['Periodicidad', 'Semestral'], ['Fuente', 'Cronograma FT-CCC-012 y listas de asistencia']]);
@@ -250,12 +250,12 @@
       PASOS_ADQ: () => {
         tabla(['Actividad', 'Responsable', 'Descripción', 'Registro'], [
           ['1. Identificar la necesidad', 'Líder del servicio', 'Justificación de la necesidad (nuevo servicio, reposición, insuficiencia, normatividad).', 'Solicitud'],
-          ['2. Requisición del equipo', 'Líder del servicio · ingeniería biomédica', 'Modalidad (compra, arriendo, comodato, leasing), especificaciones técnicas mínimas y clasificación de riesgo.', 'Requisición firmada'],
+          ['2. Requisición del equipo', 'Líder del servicio · área biomédica', 'Modalidad (compra, arriendo, comodato, leasing), especificaciones técnicas mínimas y clasificación de riesgo.', 'Requisición firmada'],
           ['3. Aprobación', 'Representante legal', 'Aprueba la necesidad y la disponibilidad presupuestal.', 'Aprobación'],
           ['4. Solicitud de cotizaciones', 'Compras / administración', 'Mínimo tres proveedores que cumplan los requisitos normativos y técnicos.', 'Cotizaciones'],
-          ['5. Evaluación técnica y económica', 'Ingeniería biomédica', 'Cuadro comparativo: especificaciones, registro sanitario, garantía, soporte, repuestos, capacitación y costo total.', 'Concepto técnico'],
+          ['5. Evaluación técnica y económica', 'Área biomédica', 'Cuadro comparativo: especificaciones, registro sanitario, garantía, soporte, repuestos, capacitación y costo total.', 'Concepto técnico'],
           ['6. Selección y compra', 'Representante legal · compras', 'Selección del proveedor y orden de compra o contrato.', 'Orden de compra'],
-          ['7. Recepción e instalación', 'Ingeniería biomédica · servicio', 'Inspección inicial, pruebas, inventario, hoja de vida, cronogramas y capacitación.', 'Acta de entrega FT-AE-032'],
+          ['7. Recepción e instalación', 'Área biomédica · servicio', 'Inspección inicial, pruebas, inventario, hoja de vida, cronogramas y capacitación.', 'Acta de entrega FT-AE-032'],
         ], { styles: { fontSize: 7.4, cellPadding: 1.1, lineColor: NG, lineWidth: 0.2, textColor: NG, halign: 'left' }, columnStyles: { 0: { fontStyle: 'bold', cellWidth: 38 }, 1: { cellWidth: 34 }, 3: { cellWidth: 28 } } });
       },
       MATRIZ_PRIORIDAD: () => {
@@ -283,7 +283,7 @@
         salto(120); const cx = W / 2, bw = 92, bh = 10;
         const caja = (t, yy, fill = CL, x = cx, w = bw) => { doc.setFillColor(...fill); doc.setDrawColor(...AZ); doc.roundedRect(x - w / 2, yy, w, bh, 2, 2, 'FD'); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.4); doc.setTextColor(...NG); const ls = doc.splitTextToSize(sn(t), w - 4); doc.text(ls, x, yy + bh / 2 - (ls.length - 1) * 1.4 + 1, { align: 'center' }); };
         const fl = (x1, y1, x2, y2) => { doc.setDrawColor(...AZ); doc.setLineWidth(0.4); doc.line(x1, y1, x2, y2); const a = Math.atan2(y2 - y1, x2 - x1); doc.setFillColor(...AZ); doc.triangle(x2, y2, x2 - 2 * Math.cos(a - 0.45), y2 - 2 * Math.sin(a - 0.45), x2 - 2 * Math.cos(a + 0.45), y2 - 2 * Math.sin(a + 0.45), 'F'); doc.setLineWidth(0.25); };
-        const pasos = [['El servicio reporta la falla (gestor biomédico, WhatsApp o teléfono)'], ['Recepción y registro de la solicitud por ingeniería biomédica'], ['¿El equipo es propio?', 'No: reportar al proveedor (comodato / alquiler) y hacer seguimiento'], ['Diagnóstico de la falla y retiro del servicio si no es seguro'], ['¿Es reparable técnica y económicamente?', 'No: evaluar la baja (acta FT-AB-033)'], ['Reparación, pruebas de funcionamiento y seguridad'], ['Entrega al servicio y registro en el reporte FMB-005 y la hoja de vida']];
+        const pasos = [['El servicio reporta la falla (gestor biomédico, WhatsApp o teléfono)'], ['Recepción y registro de la solicitud por el área biomédica'], ['¿El equipo es propio?', 'No: reportar al proveedor (comodato / alquiler) y hacer seguimiento'], ['Diagnóstico de la falla y retiro del servicio si no es seguro'], ['¿Es reparable técnica y económicamente?', 'No: evaluar la baja (acta FT-AB-033)'], ['Reparación, pruebas de funcionamiento y seguridad'], ['Entrega al servicio y registro en el reporte FMB-005 y la hoja de vida']];
         pasos.forEach(([t, no], i) => { caja(t, y, no ? [255, 242, 204] : CL); if (no) { const xr = cx + bw / 2 + 4, w2 = W - M - xr; fl(cx + bw / 2, y + bh / 2, xr, y + bh / 2); caja(no, y, [253, 226, 226], xr + w2 / 2, w2); doc.setFontSize(7); doc.text('NO', cx + bw / 2 + 1, y + bh / 2 - 1.6); }
           if (i < pasos.length - 1) { fl(cx, y + bh, cx, y + bh + 5); if (no) { doc.setFontSize(7); doc.text('SÍ', cx + 1.5, y + bh + 3.6); } } y += bh + 5; });
         y += 3;
@@ -531,7 +531,7 @@
         if (t.dataset.s != null) pintarTb(); });
       body.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.add === 'desinf') { w.desinf.push({ nombre: '', uso: 'Detergente y desinfectante de dispositivos médicos y superficies' }); pintarTb(); }
-        if (b.dataset.add === 'cap') { w.cap.push({ tema: '', dirigido: '', resp: 'Ingeniería biomédica', meses: [] }); pintarTb(); }
+        if (b.dataset.add === 'cap') { w.cap.push({ tema: '', dirigido: '', resp: 'Área biomédica', meses: [] }); pintarTb(); }
         if (b.dataset.add === 'capSug') { const ya = new Set(w.cap.map((x) => (x.tema || '').toLowerCase())); const nuevos = P.temasSugeridos(ctx).filter((x) => !ya.has(x.tema.toLowerCase())); w.cap.push(...nuevos); pintarTb(); toast(nuevos.length ? `${nuevos.length} temas sugeridos agregados sin meses: marque los que realiza` : 'Ya están todos los temas sugeridos'); }
         if (b.dataset.add === 'capLimpiar') { const n = w.cap.length; w.cap = w.cap.filter((x) => (x.meses || []).length); pintarTb(); toast(`${n - w.cap.length} temas sin meses quitados`); }
         if (b.dataset.add === 'suf') { w.suf.push({ sede: ctx.sedes[0] || '', servicio: '', equipo: '', dias: 22, horas: 8, min: 15, reposo: 5, desinf: 4, usuarios: '' }); pintarTb(); }

@@ -143,7 +143,7 @@ Reducir el riesgo de contaminación cruzada e infecciones asociadas a la atenci�
 - Cada vez que se observe suciedad visible o derrame de fluidos.` },
         { t: 'RESPONSABLES', x: `- Personal asistencial que usa el equipo: realiza la limpieza y la desinfección y la registra en el formato FMB-006 (Lista de chequeo limpieza y desinfección equipo biomédico).
 - Líder o coordinador del servicio: verifica el cumplimiento y la disponibilidad de los insumos.
-- Ingeniería biomédica ({EMPRESA}): actualiza el protocolo, capacita al personal y verifica el estado de los equipos en las visitas.` },
+- Área biomédica ({EMPRESA}): actualiza el protocolo, capacita al personal y verifica el estado de los equipos en las visitas.` },
         { t: 'DEFINICIONES', x: `- Limpieza: remoción de la materia orgánica e inorgánica visible de una superficie, por acción mecánica con agua y detergente. Es un paso previo indispensable para la desinfección.
 - Desinfección: proceso que elimina la mayoría de los microorganismos patógenos de objetos inanimados, con excepción de las esporas bacterianas.
 - Desinfección de bajo nivel: elimina bacterias vegetativas, algunos hongos y virus; se usa en superficies y equipos que tienen contacto con piel intacta (no críticos).
@@ -185,7 +185,7 @@ La limpieza se realiza a diario y la desinfección con la frecuencia que se indi
 - No mezcle productos químicos ni los trasvase a envases sin rotular.
 - Respete la fecha de vencimiento del producto y la vida útil después de abierto.
 - Al terminar, lave y guarde los elementos utilizados y deseche los paños como residuo según su uso.
-- Reporte al servicio de ingeniería biomédica cualquier daño observado durante la limpieza.` },
+- Reporte al área biomédica cualquier daño observado durante la limpieza.` },
         { t: 'BIBLIOGRAFÍA', x: `- Secretaría Distrital de Salud de Bogotá. Limpieza y desinfección de equipos y superficies ambientales en instituciones prestadoras de servicios de salud. 2011.
 - Organización Mundial de la Salud. Prevención de las infecciones nosocomiales. Guía práctica, 2.ª edición. 2003.
 - Fichas técnicas y hojas de seguridad de los productos de limpieza y desinfección utilizados.
@@ -306,7 +306,7 @@ Se capacita al personal en el uso seguro, la limpieza y los cuidados de los equi
         { t: 'ALCANCE', x: `Aplica a todos los glucómetros de {ENTIDAD} en sus sedes y servicios ({SEDES}).` },
         { t: 'RESPONSABLES', x: `- Personal asistencial que realiza glucometrías: ejecuta la prueba y registra el resultado en el formato FMB-007.
 - Líder del servicio: verifica el registro y la vigencia de tiras y soluciones.
-- Ingeniería biomédica ({EMPRESA}): verifica el procedimiento en la visita de mantenimiento preventivo.` },
+- Área biomédica ({EMPRESA}): verifica el procedimiento en la visita de mantenimiento preventivo.` },
         { t: 'DEFINICIONES', x: `- Glucosa: concentración de azúcar en la sangre.
 - Glucómetro: instrumento que mide la concentración de glucosa en sangre capilar por medio de tiras reactivas.
 - Solución de control: solución con concentración conocida de glucosa para comprobar que el medidor y las tiras funcionan correctamente.
@@ -338,7 +338,7 @@ Se capacita al personal en el uso seguro, la limpieza y los cuidados de los equi
 - Registrar la fecha de apertura y descarte en la etiqueta de la solución de control.
 - Mantener limpio el puerto de la tira reactiva y el medidor seco.
 - Evitar exponer el medidor a temperaturas o humedad extremas.
-- Si el resultado está fuera de rango, repetir la prueba; si persiste, no usar el equipo y reportarlo a ingeniería biomédica.
+- Si el resultado está fuera de rango, repetir la prueba; si persiste, no usar el equipo y reportarlo al área biomédica.
 ## Inseguras
 - Usar tiras o soluciones de control vencidas o fuera del tiempo de descarte.
 - Usar el glucómetro con pacientes cuando el control está fuera de rango.
@@ -363,7 +363,7 @@ Contribuir al mejoramiento institucional fortaleciendo las competencias del pers
 - Analizar los resultados y definir acciones de mejora.
 - Realizar inducción en el uso de los equipos al personal nuevo.` },
         { t: 'ALCANCE', x: `Inicia con el diagnóstico de necesidades de capacitación y termina con el análisis de resultados. Va dirigido al personal asistencial y administrativo de {ENTIDAD} que usa equipos biomédicos, en sus sedes: {SEDES}.` },
-        { t: 'RESPONSABLE', x: `El responsable de implementar el presente programa es el área de ingeniería biomédica ({EMPRESA}), con el apoyo de los líderes de servicio para la convocatoria del personal.` },
+        { t: 'RESPONSABLE', x: `El responsable de implementar el presente programa es el área biomédica ({EMPRESA}), con el apoyo de los líderes de servicio para la convocatoria del personal.` },
         { t: 'MARCO LEGAL', x: `- Ley 1164 de 2007: disposiciones en materia de talento humano en salud.
 - Decreto 4725 de 2005: dispositivos médicos.
 - Resolución 4816 de 2008: Programa Nacional de Tecnovigilancia.
@@ -455,7 +455,7 @@ Establecer los mecanismos de evaluación para la adquisición de nuevas tecnolog
 - Asegurar la correcta recepción, instalación, capacitación y registro del equipo.` },
         { t: 'ALCANCE', x: `Aplica a toda adquisición de equipos biomédicos y de apoyo clínico de {ENTIDAD} por compra, arriendo, comodato o leasing, desde la identificación de la necesidad hasta la puesta en funcionamiento.` },
         { t: 'RESPONSABLES', x: `- Representante legal: aprueba la adquisición y los recursos.
-- Ingeniería biomédica ({EMPRESA}): emite el concepto técnico, evalúa las cotizaciones y realiza la recepción técnica.
+- Área biomédica ({EMPRESA}): emite el concepto técnico, evalúa las cotizaciones y realiza la recepción técnica.
 - Líder del servicio solicitante: identifica la necesidad y participa en la evaluación clínica.
 - Compras / administración: gestiona las cotizaciones y la orden de compra.` },
         { t: 'MARCO LEGAL', x: `${NORMAS_BASE}
@@ -484,7 +484,7 @@ La necesidad de tecnología surge por apertura o ampliación de servicios, repos
 
 ## Recepción e instalación
 Se realiza la inspección inicial, se verifica el cumplimiento de lo ofertado, se instala en el servicio, se realizan las pruebas de funcionamiento, se registra en el inventario FMB-001, se abre la hoja de vida FHVEB-001, se incluye en los cronogramas de mantenimiento y metrología, se capacita al personal y se firma el acta de entrega FT-AE-032.` },
-        { t: 'SEGURIDAD EN EQUIPOS BIOMÉDICOS', x: `- No se pone en servicio ningún equipo sin registro sanitario vigente ni sin la inspección inicial de ingeniería biomédica.
+        { t: 'SEGURIDAD EN EQUIPOS BIOMÉDICOS', x: `- No se pone en servicio ningún equipo sin registro sanitario vigente ni sin la inspección inicial del área biomédica.
 - Los equipos donados, en comodato o en alquiler cumplen los mismos requisitos que los comprados.
 - Toda tecnología nueva se incluye en el Programa institucional de tecnovigilancia.` },
         CAMBIOS,
@@ -505,7 +505,7 @@ Establecer los lineamientos del aseguramiento metrológico de los equipos biomé
 - Verificar que los resultados de los certificados cumplan los límites aceptables y tomar acciones cuando no los cumplan.` },
         { t: 'ALCANCE', x: `Aplica a los equipos biomédicos y de apoyo clínico de {ENTIDAD} que miden, pesan o cuentan, o que tienen subsistemas de medición, en todas sus sedes ({SEDES}).` },
         { t: 'AUTORIDAD Y RESPONSABLES', x: `- Autoridad: ingeniero(a) biomédico(a) ({EMPRESA}).
-- Responsables: ingeniería biomédica y el personal a cargo de los equipos en cada servicio, quien facilita el acceso y conserva los certificados e identificaciones.` },
+- Responsables: el área biomédica y el personal a cargo de los equipos en cada servicio, quien facilita el acceso y conserva los certificados e identificaciones.` },
         { t: 'MARCO LEGAL', x: `- Decreto 4725 de 2005: dispositivos médicos.
 - Decreto 1074 de 2015 y Decreto 1595 de 2015: Subsistema Nacional de la Calidad y metrología legal.
 - Resolución 3100 de 2019: estándar de dotación (equipos con calibración vigente).
@@ -591,7 +591,7 @@ Implementar un protocolo para la seguridad y el manejo adecuado de la tecnologí
 - Evitar el uso de tecnología defectuosa o en malas condiciones.
 - Asegurar la trazabilidad de cada equipo desde su ingreso hasta su disposición final.
 - Articular la gestión de la tecnología con los programas de mantenimiento, metrología y tecnovigilancia.` },
-        { t: 'ALCANCE', x: `Aplica a toda la tecnología biomédica de {ENTIDAD} y al personal de compras, almacén, servicios asistenciales e ingeniería biomédica, en sus sedes: {SEDES}.` },
+        { t: 'ALCANCE', x: `Aplica a toda la tecnología biomédica de {ENTIDAD} y al personal de compras, almacén, servicios asistenciales y el área biomédica, en sus sedes: {SEDES}.` },
         { t: 'RESPONSABLE', x: `El responsable de implementar el presente protocolo es el ingeniero(a) biomédico(a) ({EMPRESA}), con el apoyo del representante legal y los líderes de servicio.` },
         { t: 'MARCO LEGAL', x: NORMAS_BASE },
         { t: 'DOCUMENTOS RELACIONADOS', x: `- FMB-001 Inventario · FHVEB-001 Hoja de vida · FMB-002 Cronograma de mantenimiento.
@@ -612,7 +612,7 @@ Implementar un protocolo para la seguridad y el manejo adecuado de la tecnologí
 ## Selección
 Se tienen en cuenta: características técnicas y clínicas; registro sanitario y clasificación de riesgo; soporte técnico, repuestos y garantía; costos de operación y mantenimiento; y capacitación ofrecida por el proveedor.
 ## Adquisición
-Se realiza según el procedimiento PR-ANT-023, con concepto técnico de ingeniería biomédica.
+Se realiza según el procedimiento PR-ANT-023, con concepto técnico del área biomédica.
 ## Instalación
 Todo equipo nuevo se inspecciona, se instala en las condiciones eléctricas y ambientales requeridas, se prueba, se registra en el inventario, se abre su hoja de vida y se entrega con acta y capacitación al personal.
 ## Uso
@@ -622,7 +622,7 @@ Se ejecutan según el programa de mantenimiento (PG-MB-001) y el de aseguramient
 ## Seguimiento
 Se realiza mediante las hojas de vida, los reportes de servicio, las rondas biomédicas, los indicadores y el Programa institucional de tecnovigilancia.
 ## Traslados
-Todo traslado de un equipo entre servicios o sedes se informa a ingeniería biomédica para actualizar el inventario y verificar su funcionamiento en el nuevo lugar.
+Todo traslado de un equipo entre servicios o sedes se informa al área biomédica para actualizar el inventario y verificar su funcionamiento en el nuevo lugar.
 ## Evaluación
 Se evalúa periódicamente el desempeño de la tecnología: fallas, costos de mantenimiento, obsolescencia y satisfacción de los usuarios.
 ## Baja y disposición final
@@ -637,7 +637,7 @@ La información de evaluación y baja alimenta la planeación de la renovación 
 - Respetar las fechas de mantenimiento y calibración y las etiquetas de estado.` },
         { t: 'ACCIONES INSEGURAS', x: `- Usar equipos con etiqueta de fuera de servicio, calibración vencida o daños visibles.
 - Desactivar o ignorar alarmas.
-- Intervenir o abrir equipos sin autorización de ingeniería biomédica.
+- Intervenir o abrir equipos sin autorización del área biomédica.
 - Usar accesorios no compatibles o no autorizados por el fabricante.
 - Aplicar productos de limpieza no compatibles directamente sobre el equipo.` },
         { t: 'BIBLIOGRAFÍA', x: `- Decreto 4725 de 2005 y Resolución 4816 de 2008.

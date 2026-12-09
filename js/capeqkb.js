@@ -44,7 +44,7 @@
         ['Preparación del paciente', ['Explique el procedimiento y pida al paciente que permanezca quieto, relajado y sin hablar.', 'Retire objetos metálicos y celulares cercanos.', 'Limpie la piel (y rasure si es necesario) para mejorar el contacto del electrodo.', 'Aplique gel conductor o use electrodos adhesivos nuevos.']],
         ['Ubicación de los electrodos', ['Extremidades: RA (rojo / blanco) brazo derecho, LA (amarillo / negro) brazo izquierdo, LL (verde / rojo) pierna izquierda, RL (negro / verde) pierna derecha.', 'V1: 4.º espacio intercostal, borde derecho del esternón. V2: 4.º espacio, borde izquierdo.', 'V4: 5.º espacio, línea medioclavicular izquierda. V3: entre V2 y V4.', 'V5: línea axilar anterior y V6: línea axilar media, a la altura de V4.']],
         ['Toma del trazado', ['Verifique la velocidad (25 mm/s) y la ganancia (10 mm/mV).', 'Revise que el trazado sea estable antes de imprimir.', 'Registre en el trazado: nombre, documento, edad, fecha y hora.', 'Artefactos comunes: temblor, movimiento, mal contacto, interferencia de 60 Hz; corríjalos antes de imprimir.']],
-        ['Fallas frecuentes y qué hacer', ['Mensaje «derivación desconectada»: revise el latiguillo y el contacto del electrodo.', 'Línea de base irregular: paciente en movimiento, electrodos secos o cable tensionado.', 'No imprime: verifique el papel (lado térmico) y la tapa de la impresora.', 'Cables rotos o pelados: retire el equipo y reporte a ingeniería biomédica.']],
+        ['Fallas frecuentes y qué hacer', ['Mensaje «derivación desconectada»: revise el latiguillo y el contacto del electrodo.', 'Línea de base irregular: paciente en movimiento, electrodos secos o cable tensionado.', 'No imprime: verifique el papel (lado térmico) y la tapa de la impresora.', 'Cables rotos o pelados: retire el equipo y reporte al área biomédica.']],
         ['Limpieza, desinfección y cuidados', ['Después de cada paciente: retire el gel de pinzas y peras y desinfecte los cables con paño humedecido.', 'No sumerja los cables ni enrolle con fuerza; evite doblarlos.', 'Mantenga la batería cargada y el equipo conectado cuando no se use.', 'Guarde el papel lejos del calor y la luz.']],
         ['Mantenimiento, metrología y tecnovigilancia', ['Mantenimiento preventivo según el cronograma y verificación con simulador de ECG (amplitud y frecuencia).', 'Prueba de seguridad eléctrica (corrientes de fuga).', 'Toda falla que afecte o pudo afectar al paciente se reporta en el formato FT-PGTV-016.']],
       ],
@@ -55,7 +55,7 @@
         q('El electrodo de la pierna derecha (RL) cumple la función de:', ['Medir la derivación V6', 'Referencia / tierra para reducir interferencias', 'Ninguna', 'Medir la presión'], 1),
         q('Una línea de base irregular puede deberse a:', ['Paciente en movimiento o electrodos con mal contacto', 'Papel nuevo', 'Batería cargada', 'Ganancia en 10 mm/mV'], 0),
         q('Antes de colocar los electrodos se debe:', ['Aplicar crema hidratante', 'Limpiar la piel para mejorar el contacto', 'Mojar los cables', 'Nada'], 1),
-        q('Si un cable de paciente está roto o pelado, usted debe:', ['Aislarlo con cinta y seguir usándolo', 'Retirar el equipo del servicio y reportarlo a ingeniería biomédica', 'Cambiarlo por cualquier cable', 'Ignorarlo'], 1),
+        q('Si un cable de paciente está roto o pelado, usted debe:', ['Aislarlo con cinta y seguir usándolo', 'Retirar el equipo del servicio y reportarlo al área biomédica', 'Cambiarlo por cualquier cable', 'Ignorarlo'], 1),
         q('La limpieza de cables, pinzas y peras se realiza:', ['Después de cada paciente', 'Una vez al mes', 'Solo cuando se ven sucios', 'Nunca'], 0),
         q('¿Con qué se verifica metrológicamente el electrocardiógrafo?', ['Con un termómetro', 'Con un simulador de ECG', 'Con una balanza', 'Con un cronómetro'], 1),
         q('Una falla del equipo que pudo afectar al paciente se reporta en:', ['El formato FT-PGTV-016 de tecnovigilancia', 'No se reporta', 'Un mensaje de voz', 'La historia clínica únicamente'], 0),
@@ -107,7 +107,7 @@
         q('El transductor endocavitario requiere:', ['Funda protectora por paciente y desinfección de alto nivel', 'Solo agua', 'Ningún cuidado', 'Limpieza una vez al mes'], 0),
         q('¿Qué producto se usa como acople entre el transductor y la piel?', ['Crema hidratante', 'Gel de ultrasonido', 'Alcohol', 'Aceite'], 1),
         q('Si aparecen líneas oscuras verticales en la imagen, puede indicar:', ['Daño de elementos del transductor', 'Que el equipo está nuevo', 'Exceso de gel', 'Nada importante'], 0),
-        q('¿Qué se debe hacer con un transductor con la carcasa rota?', ['Seguir usándolo con cuidado', 'Retirarlo de uso y reportarlo a ingeniería biomédica', 'Pegarlo con cinta', 'Usarlo solo en adultos'], 1),
+        q('¿Qué se debe hacer con un transductor con la carcasa rota?', ['Seguir usándolo con cuidado', 'Retirarlo de uso y reportarlo al área biomédica', 'Pegarlo con cinta', 'Usarlo solo en adultos'], 1),
         q('Para cuidar los cables de los transductores se debe:', ['Dejarlos en el piso', 'Evitar pisarlos, doblarlos o dejarlos colgando', 'Enrollarlos con fuerza', 'Desconectarlos con el equipo encendido'], 1),
         q('Las actualizaciones de software del ecógrafo las realiza:', ['Cualquier persona', 'Solo el proveedor autorizado', 'El paciente', 'No se actualiza nunca'], 1),
       ] },
@@ -149,7 +149,7 @@
         ['Succión y escupidera', ['Al terminar cada paciente aspire agua limpia por el eyector y la succión para arrastrar residuos.', 'Al final de la jornada aspire la solución limpiadora de succión recomendada por el fabricante.', 'Limpie diariamente el filtro o colector de sólidos de la succión y la escupidera.', 'Revise que las cánulas sean de un solo uso o se esterilicen según su tipo.']],
         ['Limpieza y desinfección entre pacientes', ['Retire barreras (forros plásticos) y deséchelas; coloque barreras nuevas en manijas, botones y mangueras.', 'Limpie y desinfecte sillón, bandeja, manijas de la lámpara, mangueras y escupidera con {DESINFECTANTE}, aplicado en un paño.', 'No rocíe el producto directamente sobre paneles, conectores ni pedal.', 'Respete el tiempo de contacto del producto y registre en la lista de chequeo (FMB-006).']],
         ['Fin de la jornada y cuidados', ['Purgue y seque las líneas de agua y aire; vacíe y limpie el botellón según el fabricante.', 'Apague la unidad y el compresor y purgue el agua condensada del tanque del compresor.', 'Deje el sillón en posición baja y la lámpara apagada.', 'No apoye peso sobre la bandeja ni el brazo de la lámpara.']],
-        ['Mantenimiento y tecnovigilancia', ['Mantenimiento preventivo según el cronograma (FMB-002): sillón, mangueras, válvulas, filtros, succión y lámpara.', 'Reporte de inmediato fugas de agua o aire, movimientos anormales del sillón o descargas eléctricas.', 'Toda falla que afecte o pudo afectar al paciente se reporta en el formato FT-PGTV-016.', 'Solo ingeniería biomédica o el proveedor autorizado abre o repara la unidad.']],
+        ['Mantenimiento y tecnovigilancia', ['Mantenimiento preventivo según el cronograma (FMB-002): sillón, mangueras, válvulas, filtros, succión y lámpara.', 'Reporte de inmediato fugas de agua o aire, movimientos anormales del sillón o descargas eléctricas.', 'Toda falla que afecte o pudo afectar al paciente se reporta en el formato FT-PGTV-016.', 'Solo el área biomédica o el proveedor autorizado abre o repara la unidad.']],
       ],
       preguntas: [
         q('¿Cuánto tiempo se purgan las líneas de agua al iniciar la jornada?', ['10 segundos', 'Unos 2 minutos', 'No es necesario', '1 hora'], 1),
@@ -159,7 +159,7 @@
         q('¿Qué se hace con las barreras plásticas al terminar la atención de un paciente?', ['Se dejan para el siguiente paciente', 'Se retiran, se desechan y se colocan barreras nuevas', 'Se lavan', 'Se guardan'], 1),
         q('Al final de la jornada, por la succión se debe aspirar:', ['Nada', 'La solución limpiadora de succión recomendada por el fabricante', 'Alcohol puro', 'Aceite'], 1),
         q('El agua condensada del tanque del compresor se debe:', ['Dejar acumular', 'Purgar al final de la jornada', 'Purgar una vez al año', 'Mezclar con desinfectante'], 1),
-        q('Si el sillón presenta movimientos anormales o hay una fuga de agua, usted debe:', ['Seguir atendiendo', 'Suspender el uso y reportarlo a ingeniería biomédica', 'Repararlo usted mismo', 'Ignorarlo'], 1),
+        q('Si el sillón presenta movimientos anormales o hay una fuga de agua, usted debe:', ['Seguir atendiendo', 'Suspender el uso y reportarlo al área biomédica', 'Repararlo usted mismo', 'Ignorarlo'], 1),
         q('¿Dónde se registra la limpieza y desinfección de la unidad?', ['En la lista de chequeo de limpieza y desinfección (FMB-006)', 'En ninguna parte', 'En la historia clínica', 'En el inventario'], 0),
         q('Una falla de la unidad que pudo afectar al paciente se reporta en:', ['El formato FT-PGTV-016 de tecnovigilancia', 'Un mensaje personal', 'No se reporta', 'La cartelera'], 0),
       ] },
@@ -174,7 +174,7 @@
         ['Limpieza después de cada paciente', ['Haga girar la pieza 20 a 30 segundos con agua y aire para expulsar residuos de las líneas.', 'Retire la fresa; limpie la superficie externa con un paño con {DESINFECTANTE} y un cepillo suave, sin sumergirla.', 'No use ultrasonido ni desinfectantes por inmersión si el fabricante no lo permite.']],
         ['Lubricación', ['Lubrique con el aceite en spray del fabricante por la conexión trasera hasta que salga limpio por la cabeza.', 'Haga girar unos segundos para distribuir el aceite y retire el exceso con un paño.', 'Lubrique antes de esterilizar (y después, si el fabricante lo indica).', 'Una pieza sin lubricar pierde los rodamientos rápidamente.']],
         ['Esterilización', ['Empaque la pieza en bolsa grado médico con indicador químico, rotulada.', 'Esterilice en autoclave (idealmente clase B) a la temperatura y el tiempo del fabricante, normalmente 134 °C.', 'Deje enfriar sola; no la enfríe con agua ni con aire.', 'Las piezas de mano se esterilizan después de cada paciente: no basta con desinfectarlas.']],
-        ['Cuidados y mantenimiento', ['Guarde las piezas en su soporte, lejos de golpes y caídas.', 'Cambie los empaques (o-rings) de las conexiones cuando estén desgastados.', 'Mantenimiento preventivo según el cronograma; reparación solo por ingeniería biomédica o el proveedor autorizado.', 'Una falla que afecte o pudo afectar al paciente se reporta en FT-PGTV-016.']],
+        ['Cuidados y mantenimiento', ['Guarde las piezas en su soporte, lejos de golpes y caídas.', 'Cambie los empaques (o-rings) de las conexiones cuando estén desgastados.', 'Mantenimiento preventivo según el cronograma; reparación solo por el área biomédica o el proveedor autorizado.', 'Una falla que afecte o pudo afectar al paciente se reporta en FT-PGTV-016.']],
       ],
       preguntas: [
         q('Después de cada paciente, las piezas de mano se deben:', ['Desinfectar con un paño y volver a usar', 'Limpiar, lubricar y esterilizar en autoclave', 'Sumergir en alcohol', 'Guardar sin limpiar'], 1),
@@ -199,7 +199,7 @@
         ['Verificación de la intensidad', ['Mida la intensidad de luz con un radiómetro periódicamente (por ejemplo, semanal) y registre el valor.', 'Una intensidad baja indica batería débil, punta sucia o rayada, o LED deteriorado.', 'Si el valor está por debajo del mínimo del fabricante, retire la lámpara de uso y repórtela.']],
         ['Limpieza y desinfección', ['Use una barrera plástica transparente desechable sobre la guía de luz y cámbiela en cada paciente.', 'Entre pacientes, limpie el cuerpo de la lámpara con {DESINFECTANTE} aplicado en un paño.', 'Retire restos de resina de la punta con cuidado, sin instrumentos que la rayen.', 'Esterilice la guía de luz solo si el fabricante lo permite.']],
         ['Batería y cuidados', ['Deje la lámpara en su base al terminar y no la deje caer: la guía de luz se fisura con facilidad.', 'No use cargadores distintos al original.', 'Si la batería no dura la jornada, repórtelo para su revisión.']],
-        ['Mantenimiento y tecnovigilancia', ['Mantenimiento preventivo según el cronograma: estado de la guía de luz, batería, cargador e intensidad.', 'Una falla que afectó o pudo afectar al paciente (quemadura, restauración fallida por la lámpara) se reporta en FT-PGTV-016.', 'Solo ingeniería biomédica o el proveedor autorizado repara la lámpara.']],
+        ['Mantenimiento y tecnovigilancia', ['Mantenimiento preventivo según el cronograma: estado de la guía de luz, batería, cargador e intensidad.', 'Una falla que afectó o pudo afectar al paciente (quemadura, restauración fallida por la lámpara) se reporta en FT-PGTV-016.', 'Solo el área biomédica o el proveedor autorizado repara la lámpara.']],
       ],
       preguntas: [
         q('¿Qué tipo de luz emite la lámpara de fotocurado?', ['Luz ultravioleta', 'Luz azul (aprox. 420 a 480 nm)', 'Luz roja', 'Rayos X'], 1),
@@ -224,7 +224,7 @@
         ['Indicadores de esterilización', ['Físicos: lectura de temperatura, presión y tiempo del equipo en cada ciclo.', 'Químicos: cinta testigo y tirillas internas que cambian de color.', 'Biológicos: esporas de Geobacillus stearothermophilus, según la periodicidad institucional (por ejemplo, semanal).', 'Prueba Bowie-Dick o Helix diaria en las autoclaves de vacío.']],
         ['Almacenamiento del material estéril', ['Guarde los paquetes en un lugar limpio, seco y cerrado, lejos del piso y de la humedad.', 'Use primero lo más antiguo; revise la integridad del empaque antes de usarlo.', 'Un paquete roto, húmedo o caído al piso se vuelve a esterilizar.']],
         ['Limpieza y cuidados del equipo', ['Limpie diariamente la cámara, las bandejas y el empaque de la puerta según el fabricante.', 'Limpie el exterior con {DESINFECTANTE} aplicado en un paño, con el equipo frío y desconectado.', 'Drene y cambie el agua del depósito con la frecuencia indicada.', 'No coloque objetos sobre el equipo ni obstruya su ventilación.']],
-        ['Mantenimiento, metrología y tecnovigilancia', ['Mantenimiento preventivo según el cronograma: empaques, válvulas, resistencias y sistema de vacío.', 'Validación o calibración de temperatura y presión según el programa de metrología.', 'Si falla un indicador, no use la carga, repita el ciclo y reporte a ingeniería biomédica.']],
+        ['Mantenimiento, metrología y tecnovigilancia', ['Mantenimiento preventivo según el cronograma: empaques, válvulas, resistencias y sistema de vacío.', 'Validación o calibración de temperatura y presión según el programa de metrología.', 'Si falla un indicador, no use la carga, repita el ciclo y reporte al área biomédica.']],
       ],
       preguntas: [
         q('¿Qué se debe hacer con el instrumental antes de esterilizarlo?', ['Esterilizarlo sucio', 'Lavarlo, secarlo, revisarlo y empacarlo', 'Solo secarlo', 'Pasarle alcohol'], 1),
@@ -249,7 +249,7 @@
         ['Señales de alarma', ['Ruido o vibración anormal, olor a quemado o calentamiento excesivo.', 'Arranca y para muy seguido o no alcanza la presión: posible fuga.', 'Salida de agua o aceite por las piezas de mano o la jeringa triple.', 'Ante cualquiera de estas señales, apáguelo y repórtelo.']],
         ['Seguridad', ['No manipule la válvula de seguridad ni el presóstato.', 'No intente reparar el compresor: el tanque trabaja a presión.', 'No lo cubra mientras funciona.']],
         ['Limpieza y cuidados', ['Limpie el exterior con {DESINFECTANTE} aplicado en un paño, con el equipo apagado y desconectado.', 'Mantenga limpios los filtros de entrada según el fabricante.', 'No almacene objetos sobre el compresor.']],
-        ['Mantenimiento', ['Mantenimiento preventivo según el cronograma: filtros, secador, válvulas, presóstato, correas y prueba de fugas.', 'Revisión de la válvula de seguridad y del manómetro.', 'Reporte cualquier falla a ingeniería biomédica.']],
+        ['Mantenimiento', ['Mantenimiento preventivo según el cronograma: filtros, secador, válvulas, presóstato, correas y prueba de fugas.', 'Revisión de la válvula de seguridad y del manómetro.', 'Reporte cualquier falla al área biomédica.']],
       ],
       preguntas: [
         q('El aire del compresor odontológico debe ser:', ['Húmedo y con aceite', 'Limpio, seco y libre de aceite', 'Caliente', 'Con olor'], 1),
@@ -261,7 +261,7 @@
         q('Si sale agua o aceite por la jeringa triple, usted debe:', ['Seguir atendiendo', 'Suspender el uso y reportarlo', 'Secar con gasa y continuar', 'Ignorarlo'], 1),
         q('El compresor se ubica:', ['Dentro del consultorio junto al paciente', 'En un lugar ventilado, seco y fresco', 'En el baño', 'Cubierto con una sábana'], 1),
         q('El exterior del compresor se limpia:', ['Con el equipo encendido', 'Apagado y desconectado, con el desinfectante en un paño', 'Con manguera de agua', 'No se limpia'], 1),
-        q('¿Quién repara el compresor?', ['Cualquier persona', 'Ingeniería biomédica o el proveedor autorizado', 'El paciente', 'El odontólogo'], 1),
+        q('¿Quién repara el compresor?', ['Cualquier persona', 'Área biomédica o el proveedor autorizado', 'El paciente', 'El odontólogo'], 1),
       ] },
 
     { k: 'rx_dental', n: 'Equipo de rayos X odontológico', clase: 'IIb', re: /rayos ?x|r\. ?x|radiograf|periapical|panor[aá]mic|sensor (rvg|digital)|rvg/i, dirigido: 'Odontólogos y personal que toma radiografías',
@@ -299,7 +299,7 @@
         ['Protección contra aerosoles', ['Use tapabocas de alta eficiencia, gafas o careta, gorro y bata.', 'Pida al paciente un enjuague antiséptico previo si el protocolo lo indica.', 'Ventile el consultorio y limpie las superficies cercanas al terminar.']],
         ['Limpieza y esterilización', ['La pieza de mano y las puntas se limpian y esterilizan en autoclave después de cada paciente, según el fabricante.', 'Limpie la unidad de control, la manguera y el pedal con {DESINFECTANTE} aplicado en un paño.', 'No sumerja la unidad ni la pieza de mano en líquidos.']],
         ['Cuidados', ['No deje caer la pieza de mano ni las puntas.', 'Guarde las puntas en su soporte o estuche.', 'Apague el equipo y cierre el agua al terminar la jornada.']],
-        ['Mantenimiento y tecnovigilancia', ['Mantenimiento preventivo según el cronograma: potencia, cables, mangueras y pieza de mano.', 'Reporte a ingeniería biomédica si pierde potencia, no sale agua o la pieza se calienta.', 'Toda falla que afecte o pudo afectar al paciente se reporta en FT-PGTV-016.']],
+        ['Mantenimiento y tecnovigilancia', ['Mantenimiento preventivo según el cronograma: potencia, cables, mangueras y pieza de mano.', 'Reporte al área biomédica si pierde potencia, no sale agua o la pieza se calienta.', 'Toda falla que afecte o pudo afectar al paciente se reporta en FT-PGTV-016.']],
       ],
       preguntas: [
         q('¿Para qué sirve el agua que sale por la punta del cavitrón?', ['Para decorar', 'Para enfriar la punta y lavar la zona', 'No sirve', 'Para aumentar el ruido'], 1),
@@ -311,7 +311,7 @@
         q('¿Cuánto se purga la línea de agua entre pacientes?', ['20 a 30 segundos', '1 hora', 'Nada', '1 segundo'], 0),
         q('¿En qué pacientes se debe consultar antes de usar el cavitrón?', ['En pacientes con marcapasos', 'En pacientes con gafas', 'En todos los niños', 'En ninguno'], 0),
         q('La unidad de control se limpia:', ['Sumergiéndola', 'Con el desinfectante aplicado en un paño', 'Con lija', 'No se limpia'], 1),
-        q('Si el equipo pierde potencia o la pieza se calienta, usted debe:', ['Seguir usándolo', 'Reportarlo a ingeniería biomédica', 'Repararlo usted mismo', 'Ignorarlo'], 1),
+        q('Si el equipo pierde potencia o la pieza se calienta, usted debe:', ['Seguir usándolo', 'Reportarlo al área biomédica', 'Repararlo usted mismo', 'Ignorarlo'], 1),
       ] },
 
     { k: 'limpieza', n: 'Limpieza y desinfección', clase: '', re: null, tema: 'Limpieza y desinfección de equipos biomédicos y dispositivos médicos', dirigido: 'Personal asistencial y de servicios generales que limpia los equipos',
@@ -343,11 +343,11 @@
   // preguntas generales para cualquier otro equipo del inventario
   P.CAP_GENERAL = [
     q('Antes de usar un equipo biomédico con el paciente se debe:', ['Verificar su estado, accesorios y que no tenga etiqueta de fuera de servicio', 'Usarlo sin revisar', 'Desconectar la tierra', 'Ninguna'], 0),
-    q('Si un equipo presenta una falla durante su uso, usted debe:', ['Seguir usándolo', 'Retirarlo, rotularlo «fuera de servicio» y reportarlo a ingeniería biomédica', 'Repararlo usted mismo', 'Guardarlo sin informar'], 1),
+    q('Si un equipo presenta una falla durante su uso, usted debe:', ['Seguir usándolo', 'Retirarlo, rotularlo «fuera de servicio» y reportarlo al área biomédica', 'Repararlo usted mismo', 'Guardarlo sin informar'], 1),
     q('La limpieza y desinfección del equipo se realiza:', ['Según el protocolo institucional y la frecuencia indicada para el equipo', 'Una vez al año', 'Solo si se ve sucio', 'Nunca'], 0),
     q('El desinfectante se aplica:', ['Directamente sobre pantallas y conectores', 'Sobre un paño, que luego se pasa por el equipo', 'Sumergiendo el equipo', 'No se usa desinfectante'], 1),
     q('Un equipo con calibración vencida:', ['Se puede usar sin problema', 'No debe usarse hasta que se calibre', 'Funciona igual', 'Solo se usa en urgencias'], 1),
-    q('¿Quién está autorizado para abrir o reparar un equipo biomédico?', ['Cualquier persona del servicio', 'Solo ingeniería biomédica o el proveedor autorizado', 'El paciente', 'El personal de aseo'], 1),
+    q('¿Quién está autorizado para abrir o reparar un equipo biomédico?', ['Cualquier persona del servicio', 'Solo el área biomédica o el proveedor autorizado', 'El paciente', 'El personal de aseo'], 1),
     q('Un evento o incidente adverso con un equipo se reporta en:', ['El formato FT-PGTV-016 del programa de tecnovigilancia', 'No se reporta', 'Un chat personal', 'La cartelera'], 0),
     q('Los equipos eléctricos se deben conectar a:', ['Extensiones improvisadas', 'Tomas con polo a tierra en buen estado', 'Cualquier enchufe', 'Multitomas sobrecargadas'], 1),
   ];
@@ -356,6 +356,6 @@
   P.capGenerico = (n) => ({ k: 'otro', n, clase: '', re: null, dirigido: 'Personal asistencial que usa el equipo', objetivo: `Fortalecer el uso seguro, la limpieza y los cuidados del equipo ${String(n).toLowerCase()}.`,
     diapos: [
       ['Uso seguro del equipo', ['Use el equipo solo para el fin previsto y según el manual del fabricante.', 'Verifique su estado, accesorios y etiquetas de mantenimiento y calibración antes de usarlo.', 'Conéctelo a tomas con polo a tierra; no use extensiones improvisadas.', 'Si presenta fallas, retírelo, rotúlelo «fuera de servicio» y repórtelo.']],
-      ['Fallas frecuentes y qué hacer', ['Mensajes de error o alarmas: consulte la guía rápida y no las desactive.', 'Cables pelados, carcasas rotas o líquidos derramados: retire el equipo de uso.', 'Resultados dudosos: no los entregue y verifique con ingeniería biomédica.']],
+      ['Fallas frecuentes y qué hacer', ['Mensajes de error o alarmas: consulte la guía rápida y no las desactive.', 'Cables pelados, carcasas rotas o líquidos derramados: retire el equipo de uso.', 'Resultados dudosos: no los entregue y verifique con el área biomédica.']],
     ], preguntas: P.CAP_GENERAL });
 })();
