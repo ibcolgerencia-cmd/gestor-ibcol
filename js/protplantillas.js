@@ -514,7 +514,7 @@ Establecer los lineamientos del aseguramiento metrológico de los equipos biomé
 - ILAC-G24 / OIML D 10: lineamientos para la determinación de intervalos de calibración.` },
         { t: 'DOCUMENTOS RELACIONADOS', x: `- FMB-001 Inventario de equipos biomédicos.
 - FMB-003 Cronograma de aseguramiento metrológico.
-- FT-MEB-029 Formato de verificación metrológica de equipos biomédicos y de apoyo clínico.
+- FT-VMEB-029 Formato de verificación metrológica de equipos biomédicos y de apoyo clínico.
 - FHVEB-001 Hoja de vida de equipo biomédico.` },
         { t: 'DEFINICIONES', x: `- Calibración: operación que establece la relación entre los valores indicados por un instrumento y los valores de un patrón, con sus incertidumbres.
 - Calificación: verificación documentada de que un equipo (por ejemplo, nevera o autoclave) mantiene las condiciones requeridas en todo su volumen útil.
@@ -537,14 +537,14 @@ Se notifica a los servicios la fecha programada. El día de la metrología el eq
 ## Revisión del certificado
 El certificado debe cumplir el numeral 7.8 de la NTC-ISO/IEC 17025: identificación del equipo y del laboratorio, método, condiciones ambientales, resultados con su incertidumbre, trazabilidad y firma.
 ## Verificación metrológica
-Con el formato FT-MEB-029 se compara el error más la incertidumbre de cada punto con el error máximo permitido. Si el equipo es conforme se identifica con la etiqueta de calibración vigente; si no lo es, se retira del servicio.
+Con el formato FT-VMEB-029 se compara el error más la incertidumbre de cada punto con el error máximo permitido. Si el equipo es conforme se identifica con la etiqueta de calibración vigente; si no lo es, se retira del servicio.
 ## Acciones ante no conformidad
 El equipo fuera de tolerancia entra a mantenimiento correctivo y ajuste, y se calibra de nuevo antes de volver al servicio. Se evalúa el impacto en los resultados emitidos desde la última calibración conforme y, si afectó a pacientes, se reporta al programa de tecnovigilancia.` },
         { t: 'BIBLIOGRAFÍA', x: `- Decreto 4725 de 2005. Ministerio de la Protección Social.
 - ILAC-G24 / OIML D 10:2007. Guía para la determinación de los intervalos de calibración de los instrumentos de medición.
 - NTC-ISO/IEC 17025:2017.` },
         { t: 'ANEXOS', x: `- FMB-003 Cronograma de aseguramiento metrológico.
-- FT-MEB-029 Formato de verificación metrológica.` },
+- FT-VMEB-029 Formato de verificación metrológica.` },
         CAMBIOS,
       ] },
 

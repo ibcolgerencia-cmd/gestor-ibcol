@@ -77,7 +77,7 @@
 
   // ---------- ANEXOS: los formatos que nombra la sección «Anexos» del documento, en blanco con el encabezado de la entidad
   const TPL_ANEXO = [['inventario', /inventario/], ['hoja_vida', /hoja de vida/], ['mto_preventivo', /reporte.*preventiv|preventiv.*reporte|lista de chequeo.*mant/], ['mto_correctivo', /correctiv/],
-    ['metrologia', /reporte.*metrolog|metrolog.*reporte/], ['cronograma', /cronograma/], ['acta_baja', /acta de baja/], ['acta_entrega', /acta de entrega/], ['alertas', /alerta/]];
+    ['verif_metro', /verificaci[oó]n metrol|vmeb/], ['metrologia', /reporte.*metrolog|metrolog.*reporte/], ['cronograma', /cronograma/], ['acta_baja', /acta de baja/], ['acta_entrega', /acta de entrega/], ['alertas', /alerta/]];
   P.anexosDe = (d) => {
     const sec = (d.secciones || []).find((x) => /anexo/i.test(x.t || '')); if (!sec) return [];
     return String(sec.x || '').split('\n').map((l) => l.replace(/^\s*[-•*·]\s*/, '').trim()).filter((l) => l && /anexo|formato|\b(FMB|FT|FHVEB|FAR|GT|PG|PR|PL)[- ]?[A-Z]*-?\d{2,}/i.test(l) && !/resoluci[oó]n|decreto|ley \d|\bISO\b|\bNTC\b|gu[ií]a de/i.test(l));
@@ -93,7 +93,7 @@
     const lista = P.anexosDe(d), subidos = { ...(reg?.datos?.anexos || {}) };
     const nombreArch = (l) => `${l.replace(/^anexo\s*\d+\.?\s*/i, '').replace(/[\\/:*?"<>|.]+/g, ' ').trim()} (vacío).pdf`;
     const blobDe = async (l) => { const c = claveAnexo(l); if (subidos[c]) { const doc = await S.get('documentos', subidos[c].doc_id); if (doc) return { blob: await S.fileBlob(doc.archivo), nombre: doc.nombre }; }
-      const t = P.plantillaAnexo(l); if (!t) return null; return { blob: await FMT.vacio(t, ent, st.fmt[t] || {}), nombre: nombreArch(l) }; };
+      const t = P.plantillaAnexo(l); if (!t) return null; if (t === 'verif_metro' && A.pdfVerifMetro) return { blob: A.pdfVerifMetro(ent, {}).output('blob'), nombre: nombreArch(l) }; return { blob: await FMT.vacio(t, ent, st.fmt[t] || {}), nombre: nombreArch(l) }; };
     const pint = () => {
       body.innerHTML = !lista.length ? '<div class="empty">La sección «Anexos» de este documento no nombra formatos. Escríbalos en Contenido › Anexos (uno por línea, ej. «- Anexo 1. FMB-001 Inventario de equipos biomédicos.»).</div>'
         : `<p class="muted" style="font-size:.85rem">Los formatos que nombra la sección «Anexos», en blanco con el encabezado de ${h(ent.razon_social)}. ${esProp() ? 'Si un anexo no tiene formato en el gestor, o quiere usar el suyo, cárguelo en PDF.' : ''}</p>
