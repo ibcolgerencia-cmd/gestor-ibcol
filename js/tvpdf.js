@@ -452,6 +452,8 @@
   };
 
   // ------------------------------------------------------------------ PRE / POST TEST (FMB-008)
+  // v245: FMB-008 vacío para escribir las preguntas a mano (líneas en lugar de texto)
+  TV.preguntasVacias = (n = 10) => Array.from({ length: n }, () => ({ p: '_'.repeat(96), o: ['_'.repeat(80), '_'.repeat(80), '_'.repeat(80), '_'.repeat(80)] }));
   TV.pdfTest = (ent, { ses, preguntas, t = null, fase = 'pre' }) => {
     const fmt = fmtDe('test_tv'), doc = nuevo('p'), W = doc.internal.pageSize.getWidth(), M = 14, H = doc.internal.pageSize.getHeight();
     let y = TV.encabezado(doc, { fmt, ent, titulo: fmt.titulo });
