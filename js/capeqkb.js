@@ -164,6 +164,31 @@
         q('Una falla de la unidad que pudo afectar al paciente se reporta en:', ['El formato FT-PGTV-016 de tecnovigilancia', 'Un mensaje personal', 'No se reporta', 'La cartelera'], 0),
       ] },
 
+    { k: 'piezas_mano', n: 'Piezas de mano odontológicas', clase: 'IIa', re: /pieza (de )?(alta|baja|mano|recta)|micromotor|contra ?[aá]ngulo|turbina/i, tema: 'Uso, lubricación y esterilización de piezas de mano odontológicas (alta velocidad, micromotor, contraángulo y pieza recta)', dirigido: 'Odontólogos, higienistas y auxiliares de salud oral',
+      objetivo: 'Fortalecer el uso correcto, la lubricación, la limpieza y la esterilización de las piezas de mano odontológicas para prolongar su vida útil y evitar infecciones cruzadas.',
+      diapos: [
+        ['Tipos de piezas de mano', ['Pieza de alta velocidad (turbina): funciona con aire, gira a muy alta velocidad, para corte de esmalte y dentina.', 'Micromotor (eléctrico o neumático): base de baja velocidad donde se acoplan el contraángulo y la pieza recta.', 'Contraángulo: para fresas de baja velocidad en boca (profilaxis, remoción de caries, acabado).', 'Pieza recta: para fresas de laboratorio o cirugía fuera de boca o en zonas de fácil acceso.']],
+        ['Antes de usarlas', ['Verifique que estén estériles, empacadas y con el indicador químico virado.', 'Conéctelas con la unidad apagada o sin pisar el pedal.', 'Inserte la fresa hasta el fondo y verifique que quede firme antes de girar.', 'Haga girar 20 a 30 segundos fuera de boca para verificar ruido, vibración y salida de agua.']],
+        ['Uso correcto', ['Use siempre el spray de agua al cortar para enfriar el diente y la pieza.', 'No haga palanca con la fresa ni use la pieza como instrumento de empuje.', 'No accione la pieza sin fresa ni cambie la fresa mientras gira.', 'Respete la presión de aire de trabajo del fabricante: el exceso daña los rodamientos.']],
+        ['Señales de daño', ['Ruido metálico, vibración, calentamiento o pérdida de velocidad.', 'La fresa se suelta, gira descentrada o el botón de presión no la sujeta.', 'Falla del spray de agua o de la luz (piezas con fibra óptica).', 'Ante cualquiera de estas señales, retírela de uso y repórtela.']],
+        ['Limpieza después de cada paciente', ['Haga girar la pieza 20 a 30 segundos con agua y aire para expulsar residuos de las líneas.', 'Retire la fresa; limpie la superficie externa con un paño con {DESINFECTANTE} y un cepillo suave, sin sumergirla.', 'No use ultrasonido ni desinfectantes por inmersión si el fabricante no lo permite.']],
+        ['Lubricación', ['Lubrique con el aceite en spray del fabricante por la conexión trasera hasta que salga limpio por la cabeza.', 'Haga girar unos segundos para distribuir el aceite y retire el exceso con un paño.', 'Lubrique antes de esterilizar (y después, si el fabricante lo indica).', 'Una pieza sin lubricar pierde los rodamientos rápidamente.']],
+        ['Esterilización', ['Empaque la pieza en bolsa grado médico con indicador químico, rotulada.', 'Esterilice en autoclave (idealmente clase B) a la temperatura y el tiempo del fabricante, normalmente 134 °C.', 'Deje enfriar sola; no la enfríe con agua ni con aire.', 'Las piezas de mano se esterilizan después de cada paciente: no basta con desinfectarlas.']],
+        ['Cuidados y mantenimiento', ['Guarde las piezas en su soporte, lejos de golpes y caídas.', 'Cambie los empaques (o-rings) de las conexiones cuando estén desgastados.', 'Mantenimiento preventivo según el cronograma; reparación solo por ingeniería biomédica o el proveedor autorizado.', 'Una falla que afecte o pudo afectar al paciente se reporta en FT-PGTV-016.']],
+      ],
+      preguntas: [
+        q('Después de cada paciente, las piezas de mano se deben:', ['Desinfectar con un paño y volver a usar', 'Limpiar, lubricar y esterilizar en autoclave', 'Sumergir en alcohol', 'Guardar sin limpiar'], 1),
+        q('¿Cuándo se lubrica la pieza de mano?', ['Nunca', 'Antes de esterilizarla, según el fabricante', 'Una vez al año', 'Solo si hace ruido'], 1),
+        q('Al cortar con la pieza de alta velocidad se debe usar:', ['La pieza en seco', 'El spray de agua para enfriar el diente y la pieza', 'Más presión de aire', 'Alcohol'], 1),
+        q('Antes de girar la pieza, la fresa debe:', ['Quedar a medio insertar', 'Estar insertada hasta el fondo y firme', 'Estar doblada', 'No importa'], 1),
+        q('Si la pieza hace ruido metálico, vibra o se calienta, usted debe:', ['Seguir usándola', 'Retirarla de uso y reportarla', 'Echarle más aceite durante la atención', 'Golpearla'], 1),
+        q('¿Para qué se hace girar la pieza 20 a 30 segundos entre pacientes?', ['Para secarla', 'Para expulsar residuos de las líneas de agua y aire', 'Para calentarla', 'No tiene objetivo'], 1),
+        q('Después de la autoclave, la pieza se debe:', ['Enfriar con agua fría', 'Dejar enfriar sola', 'Enfriar con aire a presión', 'Usar caliente'], 1),
+        q('¿Qué pieza se usa para fresas de baja velocidad en boca?', ['Contraángulo', 'Compresor', 'Autoclave', 'Lámpara'], 0),
+        q('Cambiar la fresa mientras la pieza gira es:', ['Correcto para ahorrar tiempo', 'Incorrecto: daña la pieza y puede causar accidentes', 'Indiferente', 'Recomendado'], 1),
+        q('Una falla de la pieza que pudo afectar al paciente se reporta en:', ['El formato FT-PGTV-016 de tecnovigilancia', 'No se reporta', 'Un chat', 'La cartelera'], 0),
+      ] },
+
     { k: 'fotocurado', n: 'Lámpara de fotocurado', clase: 'I', re: /fotocur|foto cur|l[aá]mpara (de )?(luz )?led odont|polimeriz/i, dirigido: 'Odontólogos y auxiliares de salud oral',
       objetivo: 'Fortalecer el uso correcto de la lámpara de fotocurado para lograr una polimerización adecuada de las resinas y proteger los ojos del paciente y del personal.',
       diapos: [
@@ -189,7 +214,7 @@
         q('Una restauración fallida o una quemadura por la lámpara se reporta en:', ['El formato FT-PGTV-016 de tecnovigilancia', 'No se reporta', 'Un chat personal', 'La historia clínica únicamente'], 0),
       ] },
 
-    { k: 'autoclave', n: 'Autoclave / esterilizador', clase: 'IIb', re: /autoclav|esteriliz/i, dirigido: 'Auxiliares de salud oral y personal de esterilización',
+    { k: 'autoclave', n: 'Autoclave / esterilizador', clase: 'IIb', re: /autoclav|esteriliz|mini ?in ?cubadora|incubadora (de )?(indicador|biol)/i, dirigido: 'Auxiliares de salud oral y personal de esterilización',
       objetivo: 'Fortalecer el proceso de esterilización del instrumental odontológico en autoclave y su control con indicadores para garantizar instrumental estéril y seguro.',
       diapos: [
         ['¿Qué es la autoclave?', ['Equipo que esteriliza el instrumental con vapor de agua a presión y alta temperatura.', 'Ciclos habituales: 121 °C o 134 °C, con el tiempo que indique el fabricante del equipo y del instrumental.', 'Las autoclaves clase B hacen vacío fraccionado y esterilizan piezas de mano e instrumental empacado o con cavidades.']],
