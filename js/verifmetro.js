@@ -78,12 +78,32 @@
   // la conformidad (error + incertidumbre ≤ EMP). El resultado se guarda en entidades.config.verif_metro_ia[equipo]
   // para no volver a leer el mismo certificado.
   const fechaDoc = (d) => String(d.fecha_documento || d.created_at || '').slice(0, 10);
+  // v253: fecha de calibración leída del contenido del certificado (texto del PDF, sin IA)
+  const MESN = { ene: 1, enero: 1, feb: 2, febrero: 2, mar: 3, marzo: 3, abr: 4, abril: 4, may: 5, mayo: 5, jun: 6, junio: 6, jul: 7, julio: 7, ago: 8, agosto: 8, sep: 9, sept: 9, septiembre: 9, set: 9, setiembre: 9, oct: 10, octubre: 10, nov: 11, noviembre: 11, dic: 12, diciembre: 12 };
+  const iso = (y, m, d) => { y = +y; m = +m; d = +d; if (y < 100) y += 2000; if (!(y > 1990 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return ''; return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; };
+  const fechasEn = (t) => { const out = [], txt = String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); let m;
+    const re1 = /\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/g; while ((m = re1.exec(txt))) { const f = iso(m[3], m[2], m[1]); if (f) out.push({ f, i: m.index }); }
+    const re2 = /\b(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/g; while ((m = re2.exec(txt))) { const f = iso(m[1], m[2], m[3]); if (f) out.push({ f, i: m.index }); }
+    const re3 = /\b(\d{1,2})\s*(?:de\s+)?([a-z]{3,10})\.?\s*(?:de\s+|del\s+)?(\d{4})\b/g; while ((m = re3.exec(txt))) { const mm = MESN[m[2]]; const f = mm ? iso(m[3], mm, m[1]) : ''; if (f) out.push({ f, i: m.index }); }
+    const re4 = /\b([a-z]{3,10})\.?\s+(\d{1,2}),?\s*(?:de\s+)?(\d{4})\b/g; while ((m = re4.exec(txt))) { const mm = MESN[m[1]]; const f = mm ? iso(m[3], mm, m[2]) : ''; if (f) out.push({ f, i: m.index }); }
+    return { txt, out }; };
+  A.fechaCalibracionTexto = (t) => { const { txt, out } = fechasEn(t); if (!out.length) return '';
+    // la fecha más cercana después de «fecha de calibración / calibrado el / fecha de la calibración / date of calibration»
+    const claves = [...txt.matchAll(/fecha\s+de\s+(la\s+)?calibraci|calibrad[oa]\s+el|fecha\s+calibraci|date\s+of\s+calibration|fecha\s+de\s+(la\s+)?(medici|verificaci|ensayo)/g)].map((m) => m.index);
+    for (const k of claves) { const c = out.filter((x) => x.i >= k && x.i - k < 140).sort((a, b) => a.i - b.i)[0]; if (c) return c.f; }
+    return ''; };
+  const fcalCache = {};
+  A.fechaCalibracionDoc = async (d) => { if (d.id in fcalCache) return fcalCache[d.id]; let f = ''; try { const b = await S.fileBlob(d.archivo); const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise; let t = ''; for (let p = 1; p <= Math.min(pdf.numPages, 2); p++) t += ' ' + (await (await pdf.getPage(p)).getTextContent()).items.map((i) => i.str).join(' '); f = A.fechaCalibracionTexto(t); } catch { f = ''; } fcalCache[d.id] = f; return f; };
   A.ultimoCertificado = async (ent, eq) => {
     const l = (await S.list('documentos', { entidad_id: ent.id, equipo_id: eq.id, carpeta: 'metrologia' })).filter((d) => /\.pdf$/i.test(d.nombre || d.archivo || ''));
-    // v252: el último certificado = fecha escrita en el nombre (29_05_2025) o, si no tiene, la fecha del documento; luego el número
-    // inicial más alto («2. …» antes que «1. …») y por último el que se cargó más reciente
+    if (!l.length) return null;
+    // v252: fecha escrita en el nombre (29_05_2025) o la fecha del documento; luego el número inicial más alto y el cargado más reciente
     const fch = (d) => (A.fechaDeNombre ? A.fechaDeNombre(d.nombre) : '') || fechaDoc(d), num = (d) => parseFloat((String(d.nombre || '').match(/^\s*(\d+(?:\.\d+)?)/) || [])[1]) || 0;
-    return l.sort((a, b) => fch(b).localeCompare(fch(a)) || num(b) - num(a) || String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
+    // v253: primero la FECHA DE CALIBRACIÓN que dice cada certificado (la más reciente gana); si no se puede leer, el orden anterior
+    const cand = l.sort((a, b) => fch(b).localeCompare(fch(a)) || num(b) - num(a) || String(b.created_at).localeCompare(String(a.created_at))).slice(0, 8);
+    for (const d of cand) d._fcal = await A.fechaCalibracionDoc(d);
+    const conF = cand.filter((d) => d._fcal);
+    return (conF.length ? conF.sort((a, b) => b._fcal.localeCompare(a._fcal) || num(b) - num(a))[0] : cand[0]) || null;
   };
   const textoPDF = async (d, max = 14000) => {
     const b = await S.fileBlob(d.archivo); const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise; let t = '';
@@ -104,10 +124,15 @@ Lee el texto del certificado y responde SOLO un JSON válido, sin texto adiciona
     try { const cfg = { ...(ent.config || {}) }; cfg.verif_metro_ia = { ...(cfg.verif_metro_ia || {}), [eq.id]: { doc_id: d.id, fecha: new Date().toISOString(), res: r } }; if (await A.guardarConfig(ent, cfg)) ent.config = cfg; } catch { /* sin guardar caché */ }
     return { estado: 'ok', doc: d, res: r };
   };
-  const filaDeIA = (base, rv) => { if (rv?.estado !== 'ok') return { ...base, obs: [base.obs, rv?.estado === 'sin_cert' ? 'Sin certificado PDF cargado en Metrología' : rv?.estado === 'escaneado' ? `Certificado escaneado (${rv.doc?.nombre}): revisar a mano` : rv?.estado === 'error' ? 'No se pudo revisar el certificado' : ''].filter(Boolean).join(' · ') };
+  const MESES_PER = (p) => { const t = String(p || '').toLowerCase(); return /mensual/.test(t) ? 1 : /bimestr/.test(t) ? 2 : /trimestr/.test(t) ? 3 : /cuatrim/.test(t) ? 4 : /semestr/.test(t) ? 6 : /bienal|2 a[nñ]os/.test(t) ? 24 : 12; };
+  const vigencia = (fecha, eq) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return ''; const d = new Date(fecha + 'T12:00:00'); d.setMonth(d.getMonth() + MESES_PER(eq?.periodicidad_metro)); const v = d.toISOString().slice(0, 10); return v < UI.hoy() ? `Calibración VENCIDA (venció ${fF(v)})` : `Vigente hasta ${fF(v)}`; };
+  const filaDeIA = (base, rv, eq) => { if (rv?.estado !== 'ok') return { ...base, obs: [base.obs, rv?.estado === 'sin_cert' ? 'Sin certificado PDF cargado en Metrología' : rv?.estado === 'escaneado' ? `Certificado escaneado (${rv.doc?.nombre}): revisar a mano` : rv?.estado === 'error' ? 'No se pudo revisar el certificado' : ''].filter(Boolean).join(' · ') };
     const x = rv.res, sv = (k) => String(x[k] || '').trim();
-    return { ...base, certificado: sv('certificado') || base.certificado, fecha: /^\d{4}-\d{2}-\d{2}$/.test(sv('fecha_calibracion')) ? sv('fecha_calibracion') : base.fecha, magnitud: sv('magnitud') || base.magnitud, unidad: sv('unidad') || base.unidad, rango: sv('rango') || base.rango, puntos: sv('puntos') || base.puntos, emp: sv('emp'), error: sv('error_declarado'), conformidad: sv('conformidad') || base.conformidad,
-      obs: [sv('observaciones'), sv('fuente_emp') ? `EMP: ${sv('fuente_emp')}` : '', sv('laboratorio') ? `Lab.: ${sv('laboratorio')}` : ''].filter(Boolean).join(' · ') }; };
+    const fIA = /^\d{4}-\d{2}-\d{2}$/.test(sv('fecha_calibracion')) ? sv('fecha_calibracion') : '', fTx = rv.doc?._fcal || '', fecha = fIA || fTx || base.fecha;
+    const difF = fIA && fTx && fIA !== fTx ? `Fecha leída en el PDF: ${fF(fTx)}` : '', vig = vigencia(fecha, eq);
+    return { ...base, certificado: sv('certificado') || base.certificado, fecha, magnitud: sv('magnitud') || base.magnitud, unidad: sv('unidad') || base.unidad, rango: sv('rango') || base.rango, puntos: sv('puntos') || base.puntos, emp: sv('emp'), error: sv('error_declarado'),
+      conformidad: /vencida/i.test(vig) && /acept/i.test(sv('conformidad')) ? 'Revisar' : (sv('conformidad') || base.conformidad),
+      obs: [vig, difF, sv('observaciones'), sv('fuente_emp') ? `EMP: ${sv('fuente_emp')}` : '', sv('laboratorio') ? `Lab.: ${sv('laboratorio')}` : ''].filter(Boolean).join(' · ') }; };
 
   // tabla editable con el resultado de la revisión antes de generar el PDF
   const revisarYVerificar = async (ent, eqs, consDe, v, firma) => {
@@ -116,7 +141,7 @@ Lee el texto del certificado y responde SOLO un JSON válido, sin texto adiciona
     for (let i = 0; i < eqs.length; i++) {
       pm.body.querySelector('[data-prog]').textContent = `${i + 1} de ${eqs.length}: ${eqs[i].nombre || ''} ${eqs[i].serie || ''}`; pm.body.querySelector('[data-bar]').style.width = `${Math.round((i / eqs.length) * 100)}%`;
       let rv; try { rv = await A.revisarCertificado(ent, eqs[i]); } catch (e) { rv = { estado: 'error', msg: e.message }; }
-      estados.push(rv); filas[i] = filaDeIA(base[i], rv);
+      estados.push(rv); filas[i] = filaDeIA(base[i], rv, eqs[i]);
     }
     pm.cerrar();
     const n = (e) => estados.filter((x) => x.estado === e).length, pill = (c) => (/acept/i.test(c) ? 'ok' : /rechaz/i.test(c) ? 'bad' : 'warn');
