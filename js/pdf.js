@@ -365,7 +365,7 @@ window.PDF = (() => {
     y = datosEntidad(doc, y, ent, [['Sede o servicio', cons ? cons.nombre : 'Todos los servicios', 'Fecha actualización', fF(new Date().toISOString())]]);
     const cn = (id) => consultorios.find((c) => c.id === id)?.nombre || '';
     y = tabla(doc, y, ['Ítem', 'Código de inv.', 'N° de A.F.', 'Equipo', 'Marca', 'Modelo', 'Serie', 'Ubicación / área', 'Clasif. riesgo', 'Registro sanitario', 'Estado'],
-      equipos.map((e, i) => [i + 1, e.codigo_inv, e.activo_fijo || '', e.nombre, e.marca || '', e.modelo || '', e.serie || '', [cn(e.consultorio_id), e.ubicacion].filter(Boolean).join(' / '), e.clase_riesgo || '', e.registro_sanitario || '', e.estado]),
+      equipos.map((e, i) => [i + 1, e.codigo_inv, e.activo_fijo || '', e.nombre, e.marca || '', e.modelo || '', e.serie || '', (e.ubicacion || cn(e.consultorio_id) || ''), e.clase_riesgo || '', e.registro_sanitario || '', e.estado]),
       { cols: { 0: { cellWidth: 10, halign: 'center' } } });
     firmas(doc, y + 4, [firmaIBCOL(emp, null)]);
     return pie(doc, emp);

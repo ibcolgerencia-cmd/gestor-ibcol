@@ -27,7 +27,7 @@
     if (marcado(e, k)) return pillNR(e, k);
     if (k === 'item') return String(i + 1); // v232: el ítem siempre es consecutivo desde 1 en cada tabla
     if (k === 'clase_riesgo') return A.riesgo(e.clase_riesgo) || '';
-    if (k === 'ubicacion') { const c = cons.find((x) => x.id === e.consultorio_id); return `${h(c?.nombre || '—')}${e.ubicacion ? ' / ' + h(e.ubicacion) : ''}`; }
+    if (k === 'ubicacion') { const c = cons.find((x) => x.id === e.consultorio_id); return h(e.ubicacion || c?.nombre || '—'); }
     if (k === 'nombre') return `<b>${h(e.nombre || '')}</b>`;
     return h(e[k] || '');
   };
@@ -42,7 +42,7 @@
       return `<select class="cel" ${at} aria-label="Riesgo">${op.map(([o, t]) => `<option value="${h(o)}" ${String(o) === String(v) ? 'selected' : ''}>${h(t)}</option>`).join('')}</select>`;
     }
     if (k === 'ubicacion') {
-      return `<div class="cel2"><select class="cel" data-eqid="${e.id}" data-eqk="consultorio_id" aria-label="Área"><option value="">— Sin área —</option>${A.ordenar(cons).map((c) => `<option value="${c.id}" ${c.id === e.consultorio_id ? 'selected' : ''}>${h(c.nombre)}</option>`).join('')}</select>
+      return `<div class="cel2"><select class="cel" data-eqid="${e.id}" data-eqk="consultorio_id" aria-label="Servicio" title="Servicio del equipo: si lo cambia, el equipo pasa a ese servicio"><option value="">— Sin área —</option>${(() => { const multi = new Set(cons.map((c) => c.sede || '')).size > 1; return A.ordenar(cons).map((c) => `<option value="${c.id}" ${c.id === e.consultorio_id ? 'selected' : ''}>${h(c.nombre)}${multi ? ' · ' + h(c.sede || 'Sede principal') : ''}</option>`).join(''); })()}</select>
         <input class="cel" ${at} value="${h(v)}" list="dl-noreg" placeholder="Ubicación" aria-label="Ubicación"></div>`;
     }
     return `<input class="cel" ${at} value="${h(v)}" list="dl-noreg" placeholder="${k === 'item' ? String(i + 1) : ''}" aria-label="${h(A.COLS_EQ.find((c) => c.k === k)?.t || k)}" ${k === 'item' ? 'style="width:52px"' : ''}>`;
@@ -77,6 +77,9 @@
       const guardar = async () => {
         if (el.value === el.dataset.ini) return;
         const e = equipos.find((x) => x.id === el.dataset.eqid); if (!e) return;
+        // cambiar el servicio saca el equipo de este inventario: pedir confirmación
+        if (el.dataset.eqk === 'consultorio_id') { const dest = el.selectedOptions[0]?.textContent || '';
+          if (!(await confirmar(el.value ? `¿Pasar ${e.nombre} (${e.codigo_inv || ''}) al servicio «${dest}»? Dejará de verse en el servicio actual.` : `¿Dejar ${e.nombre} (${e.codigo_inv || ''}) sin servicio? Dejará de aparecer en el inventario de la sede.`, el.value ? 'Pasar al servicio' : 'Dejar sin servicio'))) { el.value = el.dataset.ini; return; } }
         el.classList.add('saving');
         try {
           const ok = await A.guardarDatoEq(e, el.dataset.eqk, el.value);

@@ -249,7 +249,7 @@
         const lista = visibles(); const V = FMT.val;
         const aoa = [[`INVENTARIO · ${st.fmt.inventario.codigo} · Versión ${st.fmt.inventario.version}`], [ent.razon_social], [`NIT: ${ent.nit || ''}`, '', `REPS: ${ent.reps || ''}`], [],
           ['ÍTEM', 'CÓDIGO DE INV.', 'N° DE A.F.', 'EQUIPO', 'MARCA', 'MODELO', 'SERIE', 'UBICACIÓN / ÁREA', 'CLASIFICACIÓN POR RIESGO SANITARIO', 'REGISTRO SANITARIO O PERMISO DE COMERCIALIZACIÓN', 'ESTADO'],
-          ...lista.map((e, i) => [i + 1, V(e, 'codigo_inv'), V(e, 'activo_fijo'), V(e, 'nombre'), V(e, 'marca'), V(e, 'modelo'), V(e, 'serie'), e.hv?.nr?.ubicacion ? FMT.marca(e, 'ubicacion') : `${cn(e.consultorio_id)}${e.ubicacion ? ' / ' + e.ubicacion : ''}`, e.hv?.nr?.clase_riesgo ? FMT.marca(e, 'clase_riesgo') : e.clase_riesgo || '', V(e, 'registro_sanitario'), e.estado])];
+          ...lista.map((e, i) => [i + 1, V(e, 'codigo_inv'), V(e, 'activo_fijo'), V(e, 'nombre'), V(e, 'marca'), V(e, 'modelo'), V(e, 'serie'), e.hv?.nr?.ubicacion ? FMT.marca(e, 'ubicacion') : (e.ubicacion || cn(e.consultorio_id)), e.hv?.nr?.clase_riesgo ? FMT.marca(e, 'clase_riesgo') : e.clase_riesgo || '', V(e, 'registro_sanitario'), e.estado])];
         const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [6, 14, 12, 28, 16, 16, 16, 26, 12, 24, 14].map((w) => ({ wch: w }));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'FMB-001');
         UI.descargar(new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Inventario_${ent.razon_social}.xlsx`);
