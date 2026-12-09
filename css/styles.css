@@ -223,6 +223,9 @@ legend { font-family: var(--f-display); font-weight: 600; font-size: 1rem; paddi
 .modal { background: var(--surface); color: var(--ink); border-radius: 10px; width: min(760px, 100%); max-height: calc(100vh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0, 0, 0, .3); }
 .modal.wide { width: min(1080px, 100%); } .modal.sm { width: min(440px, 100%); }
 .modal > header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.modal > header { cursor: move; user-select: none; touch-action: none; } .modal > header button { cursor: pointer; }
+.modal.arrastrando { box-shadow: 0 28px 80px rgba(0, 0, 0, .4); opacity: .97; }
+.modal-bg:has(.modal.arrastrando) { background: rgba(8, 22, 28, .25); }
 .modal > .body { padding: 16px 18px; overflow-y: auto; min-height: 0; }
 .modal > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
 
