@@ -56,6 +56,19 @@ window.UI = (() => {
     document.addEventListener('keydown', esc);
     bg.addEventListener('mousedown', (e) => { if (e.target === bg) m.cerrar(); });
     bg.querySelector('[data-x]').onclick = m.cerrar;
+    // mover la ventana arrastrando la barra del título (para ver lo que hay detrás)
+    const hd = m.el.querySelector(':scope > header'); let dx = 0, dy = 0;
+    hd.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button,input,select,textarea,a') || m.el.classList.contains('vz-full')) return;
+      const x0 = e.clientX - dx, y0 = e.clientY - dy, r = m.el.getBoundingClientRect(), bx = r.left - dx, by = r.top - dy;
+      hd.setPointerCapture(e.pointerId); m.el.classList.add('arrastrando'); e.preventDefault();
+      const mover = (ev) => { const W = innerWidth, H = innerHeight;
+        dx = Math.min(W - bx - 80, Math.max(-bx - r.width + 80, ev.clientX - x0)); dy = Math.min(H - by - 40, Math.max(-by, ev.clientY - y0));
+        m.el.style.transform = `translate(${dx}px, ${dy}px)`; };
+      const soltar = () => { hd.removeEventListener('pointermove', mover); hd.removeEventListener('pointerup', soltar); hd.removeEventListener('pointercancel', soltar); m.el.classList.remove('arrastrando'); };
+      hd.addEventListener('pointermove', mover); hd.addEventListener('pointerup', soltar); hd.addEventListener('pointercancel', soltar);
+    });
+    hd.addEventListener('dblclick', (e) => { if (e.target.closest('button')) return; dx = dy = 0; m.el.style.transform = ''; });
     bg.querySelectorAll('[data-a]').forEach((b) => {
       b.onclick = async () => {
         const a = acciones[+b.dataset.a]; if (!a.fn) return m.cerrar();
