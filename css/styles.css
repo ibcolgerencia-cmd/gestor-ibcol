@@ -383,7 +383,8 @@ table.crono { border-collapse: collapse; font-size: .8rem; }
 .lc-tbl thead .lc-eq { z-index: 3; }
 .lc-tbl .lc-pr { min-width: 220px; font-size: .74rem; }
 .lc-tbl .lc-ag { min-width: 140px; font-size: .74rem; }
-.lc-tbl .lc-fr { min-width: 120px; }
+.lc-tbl .lc-fr { min-width: 185px; }
+.lc-tbl .lc-fr select { min-width: 175px; }
 .lc-tbl textarea, .lc-tbl select { width: 100%; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); font: inherit; font-size: .74rem; padding: 3px; resize: vertical; }
 .lc-d { min-width: 26px; font-size: .7rem; } .lc-d small { display: block; font-weight: 400; color: var(--muted); font-size: .62rem; }
 .lc-c { padding: 0 !important; text-align: center; }
