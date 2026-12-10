@@ -337,6 +337,7 @@ window.APP = (() => {
             await S.update('firmas_remotas', x.id, { aplicado: true });
             S.log('FIRMA', 'mantenimientos', m.id, `Recibido a satisfacción (celular): ${x.firmante?.nombre || ''} · reporte ${m.numero || ''}`); n++; continue;
           }
+          if (x.pos?.revision && A.aplicarFirmaRevision) { if (await A.aplicarFirmaRevision(x)) { await S.update('firmas_remotas', x.id, { aplicado: true }); n++; } continue; }
           if (x.pos?.acta && x.documento_id && A.aplicarFirmaActa) { if (await A.aplicarFirmaActa(x)) { await S.update('firmas_remotas', x.id, { aplicado: true }); n++; } continue; }
           const d = await S.get('documentos', x.documento_id); if (!d) { await S.update('firmas_remotas', x.id, { aplicado: true }); continue; }
           const b = await S.fileBlob(d.archivo);

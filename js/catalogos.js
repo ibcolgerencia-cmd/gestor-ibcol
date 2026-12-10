@@ -36,7 +36,7 @@ window.CAT = (() => {
     { k: 'limpieza', n: '7. LISTA CHEQUEO LIMPIEZA Y DESINFECCIÓN', g: G1, gen: 'limpieza', ia: true },
     { k: 'indicadores', n: '8. GESTIÓN DE INDICADORES', g: G1, gen: 'indicadores', ia: true },
     { k: 'glucometro', n: '9. CONTROL CALIDAD GLUCÓMETRO', g: G1, gen: 'glucometro', ia: true },
-    { k: 'actas_revision', n: '10. ACTAS REVISIÓN SEDES', g: G1, ia: true },
+    { k: 'actas_revision', n: '10. ACTAS REVISIÓN SEDES', g: G1, gen: 'revisionSedes', ia: true },
     { k: 'hv_ingenieros', n: '11. HOJAS DE VIDA INGENIEROS BIOMÉDICOS', g: G1 },
     { k: 'temperatura', n: '12. TEMPERATURA Y HUMEDAD', g: G1, gen: 'temperatura' },
     // opcional: solo en las entidades donde se active (Carpetas › marcar)
