@@ -63,7 +63,7 @@
       filas.forEach((r) => { const e = eqs.find((x) => x.id === r.equipo_id); if (e) r.equipo = `${e.nombre}${e.marca ? ' ' + e.marca : ''}${e.codigo_inv ? ' (' + e.codigo_inv + ')' : ''}`; });
       const datos = { responsable: lista?.datos?.responsable ?? anterior?.datos?.responsable ?? '', cargo: lista?.datos?.cargo ?? anterior?.datos?.cargo ?? '', filas };
       const nd = diasMes(F.anio, F.mes), esMesActual = +F.anio === hoy.getFullYear() && +F.mes === hoy.getMonth() + 1, dHoy = hoy.getDate();
-      const editable = true; // propietario y usuario de la entidad pueden marcar
+      const editable = A.st.perfil?.rol !== 'cliente'; // propietario y usuario de calidad marcan; la entidad (cliente) solo consulta
       const hechosHoy = esMesActual ? filas.filter((r) => r.marcas?.[dHoy]).length : 0;
       el.innerHTML = `<section class="panel lc"><header><div><h2>Lista de chequeo diaria · ${h(fmtLC(ent, cons.find((x) => x.id === F.cons)).codigo)}</h2><span class="muted" style="font-size:.85rem">Marque con X el día del mes en que realiza la limpieza y desinfección de cada equipo. No marque sábados, domingos ni festivos si no son laborales en la entidad.</span></div>
           <div class="actions">${esProp() ? `<button class="btn" data-act="lcEnc" title="Código, versión y fecha del formato de esta sede">${I.edit} Código / versión / fecha</button>` : ''}${esProp() ? '<button class="btn" data-act="lcOrg" title="Organizar en qué servicio de la lista de chequeo va cada equipo">⇄ Organizar servicios</button>' : ''}<button class="btn" data-act="lcPDF">${I.pdf} PDF ${h(fmtLC(ent, cons.find((x) => x.id === F.cons)).codigo)}</button>${esProp() && lista ? `<button class="btn" data-act="lcGuardarPDF">${I.subir} Guardar PDF en la carpeta</button>` : ''}</div></header>
@@ -72,11 +72,11 @@
           <div class="field"><label for="lc_cons">Servicio</label><select id="lc_cons" data-lc="cons">${cons.map((x) => `<option value="${x.id}" ${x.id === F.cons ? 'selected' : ''}>${h(x.nombre)}</option>`).join('')}</select></div>
           <div class="field"><label for="lc_anio">Año</label><select id="lc_anio" data-lc="anio">${[hoy.getFullYear() - 2, hoy.getFullYear() - 1, hoy.getFullYear(), hoy.getFullYear() + 1].map((x) => `<option ${x === +F.anio ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
           <div class="field"><label for="lc_mes">Mes</label><select id="lc_mes" data-lc="mes">${CAT.MESES.map((m, i) => `<option value="${i + 1}" ${i + 1 === +F.mes ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
-          <div class="field"><label for="lc_resp">Responsable de la limpieza</label><input id="lc_resp" data-lc="responsable" value="${h(datos.responsable)}" placeholder="Nombre"></div>
-          <div class="field"><label for="lc_cargo">Cargo</label><input id="lc_cargo" data-lc="cargo" value="${h(datos.cargo)}" placeholder="Cargo"></div>
+          <div class="field"><label for="lc_resp">Responsable de la limpieza</label><input id="lc_resp" data-lc="responsable" value="${h(datos.responsable)}" placeholder="Nombre" ${editable ? '' : 'disabled'}></div>
+          <div class="field"><label for="lc_cargo">Cargo</label><input id="lc_cargo" data-lc="cargo" value="${h(datos.cargo)}" placeholder="Cargo" ${editable ? '' : 'disabled'}></div>
           <span class="muted" data-lc-est></span></div>
         ${esMesActual && filas.length ? `<div class="lc-hoy"><div><b>Hoy, ${dHoy} de ${CAT.MESES[F.mes - 1].toLowerCase()}</b>${tipoDia(F.anio, F.mes, dHoy) ? ` <span class="pill warn">${tipoDia(F.anio, F.mes, dHoy) === 'fest' ? 'Festivo' : 'Fin de semana'}</span>` : ''}<br><span class="muted">${hechosHoy} de ${filas.length} equipos marcados hoy</span></div>
-          <button class="btn pri" data-act="lcTodosHoy" ${hechosHoy === filas.length ? 'disabled' : ''}>Marcar X hoy en todos los equipos</button></div>` : ''}
+           ${editable ? '' : '<span class="muted">Solo consulta</span>'}<button class="btn pri" data-act="lcTodosHoy" ${editable ? '' : 'hidden'} ${hechosHoy === filas.length ? 'disabled' : ''}>Marcar X hoy en todos los equipos</button></div>` : ''}
         ${filas.length ? `<div class="lc-wrap"><table class="lc-tbl"><thead>
           <tr><th rowspan="2" class="lc-it">Ítem</th><th rowspan="2" class="lc-eq">Equipos</th><th rowspan="2" class="lc-pr">Procedimiento</th><th rowspan="2" class="lc-ag">Agente recomendado</th><th rowspan="2" class="lc-fr">Frecuencia</th><th colspan="${nd}">${CAT.MESES[F.mes - 1].toUpperCase()} ${F.anio}</th></tr>
           <tr>${Array.from({ length: nd }, (_, i) => { const t = tipoDia(F.anio, F.mes, i + 1); return `<th class="lc-d ${t} ${esMesActual && i + 1 === dHoy ? 'hoy' : ''}" title="${t === 'fest' ? 'Festivo' : t === 'fds' ? 'Fin de semana' : ''}">${i + 1}<small>${DIAS[new Date(F.anio, F.mes - 1, i + 1).getDay()]}</small></th>`; }).join('')}</tr></thead>
@@ -91,7 +91,7 @@
       const wrap = el.querySelector('.lc-wrap'), thHoy = el.querySelector('th.hoy');
       if (wrap && thHoy) { const fijo = el.querySelector('thead .lc-eq'); wrap.scrollLeft = Math.max(0, thHoy.offsetLeft - (fijo ? fijo.offsetLeft + fijo.offsetWidth : 0) - wrap.clientWidth * 0.35); }
       // guardar (con espera corta para agrupar varias marcas)
-      const guardar = () => {
+      const guardar = () => { if (!editable) return;
         clearTimeout(guardando); if (est) est.textContent = 'Guardando…';
         guardando = setTimeout(async () => {
           try {
@@ -146,7 +146,7 @@
           modal({ titulo: `Organizar servicios de la lista de chequeo${sede ? ' · ' + sede : ''}`, size: 'wide', cuerpo: `<p class="muted" style="font-size:.85rem">Elija en qué servicio de la lista de limpieza va cada equipo (no cambia el inventario). Los servicios sin equipos no aparecen en la lista. «No va en la lista» lo quita de la lista de chequeo.</p>
             <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Equipo</th><th>Servicio en el inventario</th><th>Servicio en la lista de chequeo</th></tr></thead><tbody>${lista2.map((e) => `<tr><td><b>${h(e.nombre)}</b> <span class="mono muted">${h(e.codigo_inv || '')}</span></td><td class="muted">${h(consSede.find((c) => c.id === e.consultorio_id)?.nombre || '')}</td><td><select data-org="${e.id}" aria-label="Servicio">${opcServ(servDe(e))}</select></td></tr>`).join('')}</tbody></table></div>`,
             acciones: [{ t: 'Cancelar' }, { t: 'Guardar', cls: 'pri', fn: (m) => { const cambios = {}; m.body.querySelectorAll('[data-org]').forEach((x) => { const e = eqs.find((q) => q.id === x.dataset.org); if (x.value !== servDe(e)) cambios[e.id] = x.value; }); return Object.keys(cambios).length ? moverA(cambios) : undefined; } }] }); },
-        lcTodosHoy: () => { filas.forEach((r) => { r.marcas = { ...(r.marcas || {}), [dHoy]: 'X' }; }); guardar(); setTimeout(pintar, 650); },
+        lcTodosHoy: () => { if (!editable) return; filas.forEach((r) => { r.marcas = { ...(r.marcas || {}), [dHoy]: 'X' }; }); guardar(); setTimeout(pintar, 650); },
         lcPDF: async () => { const blob = await A.pdfLimpieza(ent, c, F.anio, F.mes, datos); S.log('CONSULTA', 'listas_limpieza', lista?.id || ent.id, `Lista limpieza ${c?.nombre} ${F.mes}/${F.anio}`); UI.verPDF({ titulo: `Lista de chequeo · ${c?.nombre || ''} · ${CAT.MESES[F.mes - 1]} ${F.anio}`, blob, nombre: `${fmtLC(ent, c).codigo} Lista limpieza ${c?.nombre || ''} ${CAT.MESES[F.mes - 1]} ${F.anio}.pdf` }); },
         lcGuardarPDF: async () => {
           const nombre = `${fmtLC(ent, c).codigo} Lista limpieza ${c?.nombre || ''} ${CAT.MESES[F.mes - 1]} ${F.anio}.pdf`;

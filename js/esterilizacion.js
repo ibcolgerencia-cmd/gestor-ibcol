@@ -74,7 +74,7 @@
       const diasBD = new Set(lista.filter((r) => /bowie/i.test(r.datos?.tipo_registro || '')).map((r) => `${String(r.fecha).slice(0, 10)}|${r.datos?.equipo || ''}`));
       const sinBD = [...diasVapor].filter((k) => !diasBD.has(k));
       el.innerHTML = `<section class="panel es"><header><div><h2>${h(enc.titulo)} · ${h(enc.codigo)}</h2><span class="muted" style="font-size:.85rem">${h(enc.institucion)}${sede ? ' · ' + h(sede) : ''} · Versión ${h(enc.version)}${enc.fecha ? ' · Vigencia ' + h(fechaTxt(enc.fecha) || enc.fecha) : ''}. Registre cada carga y las pruebas diarias del esterilizador con la foto de sus indicadores.</span></div>
-          <div class="actions"><button class="btn pri" data-act="esNuevo">${I.mas} Registrar carga</button><button class="btn" data-act="esPDF">${I.pdf} PDF</button>
+          <div class="actions">${A.st.perfil?.rol !== 'cliente' ? `<button class="btn pri" data-act="esNuevo">${I.mas} Registrar carga</button>` : ''}<button class="btn" data-act="esPDF">${I.pdf} PDF</button>
           ${esProp() ? `<button class="btn" data-act="esGuardarPDF" title="Guarda el PDF del periodo en esta carpeta">${I.subir} Guardar PDF en la carpeta</button><button class="btn" data-act="esExcel">${I.excel} Excel</button><button class="btn" data-act="esEnc">${I.edit} Encabezado</button>` : ''}</div></header>
         <div class="tbl-tools">
           <div class="field"><label for="es_anio">Año</label><select id="es_anio" data-es="anio"><option value="0">Todos</option>${anios.map((x) => `<option ${x === +F.anio ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
@@ -91,7 +91,7 @@
         <p class="muted" style="font-size:.8rem;margin-top:8px">Carga liberada solo si la cinta testigo y el indicador químico cumplen y el biológico es negativo. Cargas con implantes: en cuarentena hasta el resultado del biológico. Ante una falla: retener la carga, revisar el ciclo y avisar al área biomédica (reporte de daño del equipo). Prueba de Bowie-Dick diaria antes de la primera carga en los esterilizadores de vapor con prevacío.</p></section>`;
       el.querySelectorAll('[data-es]').forEach((s) => { s.onchange = () => { F[s.dataset.es] = s.dataset.es === 'equipo' ? s.value : +s.value; pintar(); }; });
       A.acts({
-        esNuevo: () => formRegistro(null),
+        esNuevo: () => { if (A.st.perfil?.rol === 'cliente') return toast('La entidad solo puede consultar este formato', true); formRegistro(null); },
         esEditar: (d) => formRegistro(regs.find((r) => r.id === d.id)),
         esFotos: (d) => A.fotosEsterilizacion(regs.find((r) => r.id === d.id)),
         esBorrar: async (d) => {

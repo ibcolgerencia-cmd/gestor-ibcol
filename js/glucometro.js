@@ -59,7 +59,7 @@
       const nFuera = lista.filter((r) => fueraDeRango(r.datos || {})).length;
       const periodo = `${F.mes ? CAT.MESES[F.mes - 1] + ' ' : ''}${F.anio || 'todos los años'}`;
       el.innerHTML = `<section class="panel gl"><header><div><h2>${h(enc.nombre)} · ${h(enc.codigo)}</h2><span class="muted" style="font-size:.85rem">Registro diario del control de calidad del glucómetro con solución control normal y alta. Igual al formato Excel; el PDF sale con el mismo diseño.</span></div>
-          <div class="actions"><button class="btn pri" data-act="glNuevo">${I.mas} Registro de hoy</button><button class="btn" data-act="glPDF">${I.pdf} PDF</button>
+          <div class="actions">${A.st.perfil?.rol !== 'cliente' ? `<button class="btn pri" data-act="glNuevo">${I.mas} Registro de hoy</button>` : ''}<button class="btn" data-act="glPDF">${I.pdf} PDF</button>
           ${esProp() ? `<button class="btn" data-act="glGuardarPDF" title="Guarda el PDF del periodo en esta carpeta">${I.subir} Guardar PDF en la carpeta</button><button class="btn" data-act="glExcel">${I.excel} Excel</button><label class="btn">${I.subir} Importar Excel<input type="file" accept=".xlsx,.xls" hidden data-glimp></label><button class="btn" data-act="glEnc">${I.edit} Encabezado</button>` : ''}</div></header>
         <div class="tbl-tools">
           <div class="field"><label for="gl_anio">Año</label><select id="gl_anio" data-gl="anio"><option value="0">Todos</option>${anios.map((x) => `<option ${x === +F.anio ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
@@ -78,7 +78,7 @@
       el.querySelectorAll('[data-gl]').forEach((s) => { s.onchange = () => { F[s.dataset.gl] = s.dataset.gl === 'serie' ? s.value : +s.value; pintar(); }; });
       const imp = el.querySelector('[data-glimp]'); if (imp) imp.onchange = async () => { const fl = imp.files[0]; imp.value = ''; if (fl) await importar(fl); };
       A.acts({
-        glNuevo: () => formRegistro(null),
+        glNuevo: () => { if (A.st.perfil?.rol === 'cliente') return toast('La entidad solo puede consultar este formato', true); formRegistro(null); },
         glFotos: (d) => A.fotosGlucometro(regs.find((r) => r.id === d.id)),
         glEditar: (d) => formRegistro(regs.find((r) => r.id === d.id)),
         glBorrar: async (d) => {
