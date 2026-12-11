@@ -155,7 +155,7 @@
       <div class="tbl-tools">${sedesL.length > 1 ? `<div class="field" style="min-width:170px"><select aria-label="Filtrar por sede" data-sedef><option value="">Todas las sedes</option>${sedesL.map((x) => `<option value="${h(x)}" ${sedeF === x ? 'selected' : ''}>${h(x)}</option>`).join('')}</select></div>` : ''}<div class="field" style="min-width:180px"><select aria-label="Filtrar por consultorio" data-filtro><option value="">Todos los consultorios</option>${cons.map((c) => `<option value="${c.id}">${h(c.nombre)}${sedesL.length > 1 ? ' · ' + h(sedeC(c)) : ''}</option>`).join('')}</select></div>
         <input type="search" data-q placeholder="Buscar código, equipo, marca, serie…" aria-label="Buscar en el inventario">
         <span class="muted" data-cuenta></span>
-        ${esProp() ? `<span class="sp"></span><button class="btn" data-act="googleInv">${I.ia} Buscar con Google</button><button class="btn" data-act="editTabla" data-edit>${I.edit} Modificar datos</button><button class="btn" data-act="llenarArch">${I.subir} Llenar con archivos cargados</button><button class="btn" data-act="llenarNR">Completar vacíos con NO REGISTRA</button>` : ''}<button class="btn pri" data-act="porServ" title="Agrupar el inventario por servicio">${I.carpeta} Por servicios</button>${esProp() ? `<button class="btn" data-act="pasarInv" title="Marcar varios equipos y pasarlos a otro servicio, carpeta o sede">⇄ Pasar equipos a otro servicio</button><button class="btn" data-act="ordenInv" title="Dejar los equipos en el mismo orden del inventario anexado (Excel o PDF)">⇅ Ordenar según el inventario</button><button class="btn" data-act="modoBorrar">${I.del} Borrar equipos</button>` : ''}</div>
+        ${esProp() ? `<span class="sp"></span><button class="btn" data-act="googleInv">${I.ia} Buscar con Google</button><button class="btn" data-act="editTabla" data-edit>${I.edit} Modificar datos</button><button class="btn" data-act="llenarArch">${I.subir} Llenar con archivos cargados</button><button class="btn" data-act="llenarNR">Completar vacíos con NO REGISTRA</button>` : ''}<button class="btn pri" data-act="porServ" title="Agrupar el inventario por servicio">${I.carpeta} Por servicios</button>${esProp() ? `<button class="btn" data-act="pasarInv" title="Marcar uno o varios equipos y pasarlos a otro servicio o trasladarlos a otra sede con toda su documentación">⇄ Pasar a otro servicio o sede</button><button class="btn" data-act="ordenInv" title="Dejar los equipos en el mismo orden del inventario anexado (Excel o PDF)">⇅ Ordenar según el inventario</button><button class="btn" data-act="modoBorrar">${I.del} Borrar equipos</button>` : ''}</div>
       ${esProp() ? `<div class="borrar-bar" data-borrarbar hidden><span data-seltxt></span> · <b data-nsel>0</b> seleccionados<span class="sp"></span><button class="btn sm" data-act="selTodosB">Seleccionar los visibles</button><button class="btn sm" data-act="selNingunoB">Quitar selección</button><button class="btn sm pri" data-act="moverSel" data-solo="mover">${I.carpeta} Mover a otro servicio…</button><button class="btn sm pri danger" data-act="borrarSel" data-solo="borrar">${I.del} Eliminar seleccionados</button></div>` : ''}
       <div class="inv-vistas" data-vistas></div>
       ${esProp() ? '<p class="muted edit-hint" data-hint hidden>Modo edición: cambie cualquier dato y presione Enter o salga de la casilla para guardar. Escriba o elija <b>NO REGISTRA</b> cuando el dato no exista o <b>NO APLICA</b> cuando no corresponda (ej. equipos sin registro sanitario).</p>' : ''}
@@ -232,8 +232,8 @@
       pasarInv: () => {
         const items = visibles(); if (!items.length) return toast('No hay equipos en esta vista', true);
         const servDe = (e) => cons.find((c) => c.id === e.consultorio_id);
-        modal({ titulo: 'Pasar equipos a otro servicio', size: 'wide',
-          cuerpo: `<form class="form" onsubmit="return false"><p class="muted">Marque los equipos y pulse <b>Siguiente</b> para elegir el servicio (o carpeta / sede) de destino. Cada equipo se va con su hoja de vida, documentos, mantenimientos y cronograma.</p>
+        modal({ titulo: 'Pasar equipos a otro servicio o sede', size: 'wide',
+          cuerpo: `<form class="form" onsubmit="return false"><p class="muted">Marque los equipos y pulse <b>Siguiente</b> para elegir la sede y el servicio de destino. Cada equipo se va con toda su documentación (hoja de vida, mantenimientos, metrología, registro sanitario, facturas, manuales, actas) y su cronograma.</p>
             <div class="field full"><input type="search" data-eqbus placeholder="Buscar código, equipo, serie, servicio…" aria-label="Buscar equipo"></div>
             <div style="display:flex;gap:8px;margin:6px 0;flex-wrap:wrap"><button type="button" class="btn sm" data-eqtodos="1">Marcar todos los visibles</button><button type="button" class="btn sm" data-eqtodos="0">Desmarcar visibles</button><span class="muted" data-eqn></span></div>
             <div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px">${items.map((e) => { const c = servDe(e); return `<label class="eq-li" data-txt="${h(nrmQ([e.codigo_inv, e.activo_fijo, e.nombre, e.marca, e.modelo, e.serie, c?.nombre, carpDe(c || {})].join(' ')))}" style="display:flex;gap:10px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line)"><input type="checkbox" data-eq="${e.id}" ${selB.has(e.id) ? 'checked' : ''}><span class="mono" style="min-width:140px">${h(e.codigo_inv || '')}</span><b>${h(e.nombre || '')}</b><span class="muted">${h([e.marca, e.serie].filter(Boolean).join(' · '))}</span><span class="sp"></span><span class="pill">${h(c?.nombre || 'Sin servicio')}</span></label>`; }).join('')}</div></form>`,
@@ -252,18 +252,20 @@
       // mover los equipos marcados a otro servicio (o carpeta / sede): salen de su inventario y quedan solo en el nuevo
       moverSel: () => {
         const lista = eqs.filter((e) => selB.has(e.id)); if (!lista.length) return toast('Marque al menos un equipo', true);
-        const sedesOp = sedesL.length ? sedesL : ['Sede principal'];
+        const sedesAll = A.sedesDe ? A.sedesDe(cons, ent) : sedesL;
+        const sedesOp = sedesAll.length ? sedesAll : ['Sede principal'];
         const sedeIni = sedeF || sedeDeEq(lista[0]) || sedesOp[0];
         const opciones = (sd) => { const cs = cons.filter((c) => sedeC(c) === sd); const sueltos = cs.filter((c) => !carpDe(c)); const porC = {}; cs.filter((c) => carpDe(c)).forEach((c) => { (porC[carpDe(c)] = porC[carpDe(c)] || []).push(c); });
           return `${sueltos.length ? `<optgroup label="Servicios">${sueltos.map((c) => `<option value="${c.id}">${h(c.nombre)}</option>`).join('')}</optgroup>` : ''}${Object.entries(porC).map(([n, l]) => `<optgroup label="Carpeta ${h(n)}">${l.map((c) => `<option value="${c.id}">${h(c.nombre)}</option>`).join('')}</optgroup>`).join('')}<option value="__nuevo">+ Servicio nuevo…</option>`; };
         modal({ titulo: `Mover ${lista.length} equipo${lista.length === 1 ? '' : 's'}`, size: 'sm',
           cuerpo: `<form class="form" onsubmit="return false"><p class="muted" style="font-size:.86rem">${lista.slice(0, 8).map((e) => `${h(e.codigo_inv)} ${h(e.nombre)}`).join('<br>')}${lista.length > 8 ? `<br>… y ${lista.length - 8} más` : ''}</p><div class="fields">
-            ${sedesOp.length > 1 ? f.sel('sede', 'Sede de destino', sedesOp, sedeIni, { full: true }) : ''}
+            ${sedesOp.length > 1 ? f.sel('sede', 'Sede de destino (para trasladar a otra sede)', sedesOp, sedeIni, { full: true }) : ''}
             <div class="field full"><label for="f_destino">Servicio de destino</label><select id="f_destino" name="destino">${opciones(sedeIni)}</select></div>
             <div class="field full" data-nuevo hidden><label for="f_nuevoServ">Nombre del servicio nuevo</label><input id="f_nuevoServ" name="nuevoServ" placeholder="ej. CENTRÍFUGA ALMACÉN"></div>
             <label class="checks full radio-line"><input type="checkbox" name="ubic" data-single checked> Cambiar también la “Ubicación / área” al nombre del nuevo servicio</label></div>
-            <p class="muted" style="font-size:.84rem">Los equipos salen de su servicio actual y quedan solo en el nuevo, con su hoja de vida, documentos, mantenimientos y cronograma.</p></form>`,
+            <p class="muted" style="font-size:.84rem">Los equipos salen de su servicio actual y quedan solo en el nuevo, con toda su documentación: hoja de vida, mantenimientos preventivos y correctivos, metrología, registro sanitario, facturas, manuales, actas, fotos y cronogramas. Si cambian de sede, también pasan a los cronogramas de la sede nueva y dejan de verse en la anterior.</p><p class="muted" data-mvdocs style="font-size:.84rem"></p></form>`,
           alAbrir: (m) => { const ss = m.body.querySelector('[name=sede]'), ds = m.body.querySelector('[name=destino]'), nv = m.body.querySelector('[data-nuevo]');
+            (async () => { try { const ids = new Set(lista.map((e) => e.id)); const [dd, mt] = await Promise.all([S.list('documentos', { entidad_id: ent.id }), S.list('mantenimientos', { entidad_id: ent.id })]); const nd = dd.filter((d) => ids.has(d.equipo_id)).length, nm = mt.filter((x) => ids.has(x.equipo_id)).length; const el = m.body.querySelector('[data-mvdocs]'); if (el) el.innerHTML = `Se trasladan <b>${nd}</b> documento${nd === 1 ? '' : 's'} y <b>${nm}</b> reporte${nm === 1 ? '' : 's'} de mantenimiento / metrología.`; } catch {} })();
             const ver = () => { nv.hidden = ds.value !== '__nuevo'; }; ds.onchange = ver; if (ss) ss.onchange = () => { ds.innerHTML = opciones(ss.value); ver(); }; ver(); },
           acciones: [{ t: 'Cancelar' }, { t: 'Mover', cls: 'pri', fn: async (m) => {
             const v = leer(m.body); const sd = v.sede || sedeIni; let destino = cons.find((c) => c.id === v.destino);
@@ -273,14 +275,23 @@
               destino = await S.insert('consultorios', { entidad_id: ent.id, nombre: n, sede: sd, orden: deSede.reduce((mx, x) => Math.max(mx, x.orden || 0), 0) + 1 });
             }
             if (!destino) { toast('Elija el servicio de destino', true); return false; }
+            const sdDest = sedeC(destino), cambianSede = lista.filter((e) => e.consultorio_id !== destino.id && sedeDeEq(e) !== sdDest);
+            if (cambianSede.length && !(await confirmar(`¿Trasladar ${cambianSede.length} equipo${cambianSede.length === 1 ? '' : 's'} a la sede ${sdDest} (servicio ${destino.nombre})? Se van con toda su documentación y dejan de aparecer en el inventario, los cronogramas y las carpetas de su sede actual.`, 'Trasladar'))) return false;
             let ord = eqs.filter((e) => e.consultorio_id === destino.id).reduce((mx, e) => Math.max(mx, e.orden || 0), 0);
             for (const e of lista) {
               if (e.consultorio_id === destino.id) continue;
-              const desde = cons.find((c) => c.id === e.consultorio_id)?.nombre || '';
+              const c0 = cons.find((c) => c.id === e.consultorio_id), desde = c0?.nombre || '', sd0 = sedeC(c0);
               await S.update('equipos', e.id, { consultorio_id: destino.id, orden: ++ord, ...(v.ubic ? { ubicacion: destino.nombre } : {}) });
-              S.log('EDITAR', 'equipos', e.id, `${e.codigo_inv} movido de ${desde} a ${destino.nombre}`);
+              S.log('EDITAR', 'equipos', e.id, sd0 !== sdDest ? `${e.codigo_inv} trasladado de la sede ${sd0} (${desde}) a la sede ${sdDest} (${destino.nombre}) con toda su documentación` : `${e.codigo_inv} movido de ${desde} a ${destino.nombre}`);
             }
-            toast(`${lista.length} equipo${lista.length === 1 ? '' : 's'} movido${lista.length === 1 ? '' : 's'} a ${destino.nombre}`); selB.clear(); borrar = false; A.recargar();
+            // v268 · traslado entre sedes: el equipo pasa a los cronogramas cargados de la sede nueva y sale de los de la anterior
+            if (cambianSede.length) {
+              const fresh = (await S.get('entidades', ent.id)) || ent; const cfg = { ...(fresh.config || {}) }; const ids = cambianSede.map((e) => e.id); let cambio = false;
+              if (cfg.crono_orden) { const co = {}; Object.entries(cfg.crono_orden).forEach(([tp, porS]) => { const nS = {}; Object.entries(porS || {}).forEach(([sd, o]) => { let l = (o.ids || []).filter((x) => sd === sdDest || !ids.includes(x)); if (sd === sdDest && o.solo) l = [...l, ...ids.filter((x) => !l.includes(x))]; if (l.length !== (o.ids || []).length) cambio = true; nS[sd] = { ...o, ids: l }; }); co[tp] = nS; }); cfg.crono_orden = co; }
+              if (cfg.crono_eq) { const grupos = cfg.crono_grupos || []; const ce = { ...cfg.crono_eq }; ids.forEach((id) => { const g = grupos.find((x) => x.id === ce[id]); if (ce[id] && (!g || (g.sede && g.sede !== sdDest))) { delete ce[id]; cambio = true; } }); cfg.crono_eq = ce; }
+              if (cambio) { await S.update('entidades', ent.id, { config: cfg }); ent.config = cfg; }
+            }
+            toast(cambianSede.length ? `${cambianSede.length} equipo${cambianSede.length === 1 ? '' : 's'} trasladado${cambianSede.length === 1 ? '' : 's'} a la sede ${sdDest} con toda su documentación` : `${lista.length} equipo${lista.length === 1 ? '' : 's'} movido${lista.length === 1 ? '' : 's'} a ${destino.nombre}`); selB.clear(); borrar = false; A.recargar();
           } }] });
       },
       selTodosB: () => { visibles().forEach((e) => selB.add(e.id)); pintar(); },
