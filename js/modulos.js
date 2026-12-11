@@ -15,6 +15,59 @@
   const repFila = (cols, r = {}) => `<div class="ri" style="grid-template-columns:${cols.map((c) => c.w || '1fr').join(' ')} auto">${cols.map((c) => c.opts
     ? `<select data-k="${c.k}" aria-label="${h(c.ph)}">${c.opts.map((o) => `<option ${o === r[c.k] ? 'selected' : ''}>${h(o)}</option>`).join('')}</select>`
     : `<input data-k="${c.k}" placeholder="${h(c.ph)}" aria-label="${h(c.ph)}" value="${h(r[c.k] ?? '')}" ${c.type ? `type="${c.type}"` : ''}>`).join('')}<button type="button" class="icon-btn bad" data-delrep aria-label="Quitar fila">${I.x}</button></div>`;
+  // v264 · protocolo de mantenimiento preventivo por tipo de equipo y marca (formatos.protocolos_grupo)
+  const nrmG = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+  A.grupoProtKey = (eq) => { const n = nrmG(eq?.nombre), mc = nrmG(eq?.marca); return n && mc && !/^(NO REGISTRA|N ?A|NR|NO APLICA|SIN MARCA|GENERICO)$/.test(mc) ? `${n}|${mc}` : null; };
+  A.editarProtGrupo = async (eq, actual = {}, alGuardar = null) => {
+    const key = A.grupoProtKey(eq); if (!key) return toast('El equipo necesita nombre y marca para tener protocolo de marca', true);
+    let todos = {}; try { const r = (await S.list('formatos')).find((x) => x.clave === 'protocolos_grupo'); todos = r?.datos || {}; } catch {}
+    const g0 = todos[key] || {};
+    const eqs = (await S.list('equipos')).filter((x) => A.grupoProtKey(x) === key);
+    const ents = new Set(eqs.map((x) => x.entidad_id)).size;
+    let pr = [...(g0.pruebas || actual.pruebas || [])], ac = [...(g0.actividades || actual.actividades || [])];
+    const lista = (k, arr) => `<div data-pl="${k}">${arr.map((t, i) => `<div style="display:grid;grid-template-columns:28px 1fr auto auto auto;gap:6px;align-items:center;margin-bottom:5px"><span class="muted" style="text-align:right">${i + 1}.</span><input data-pi="${i}" value="${h(t)}" maxlength="90"><button type="button" class="icon-btn" data-up="${i}" aria-label="Subir" title="Subir" ${i ? '' : 'disabled'}>↑</button><button type="button" class="icon-btn" data-dn="${i}" aria-label="Bajar" title="Bajar" ${i < arr.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="icon-btn bad" data-rm="${i}" aria-label="Quitar" title="Quitar">${I.x}</button></div>`).join('') || '<p class="muted" style="margin:0 0 6px">Sin elementos.</p>'}
+      <button type="button" class="btn sm" data-add="${k}">${I.mas} Agregar</button>${arr.length > 12 ? ' <span class="pill warn">El formato FMB-004 imprime máximo 12</span>' : ''}</div>`;
+    modal({ titulo: `Protocolo de mantenimiento preventivo · ${String(eq.nombre).toUpperCase()} · ${String(eq.marca).toUpperCase()}`, size: 'wide',
+      cuerpo: `<p class="muted" style="margin:0 0 10px">Las pruebas cualitativas y actividades de este protocolo salen en todos los reportes de mantenimiento preventivo <b>nuevos</b> de los equipos «${h(eq.nombre)}» marca «${h(eq.marca)}»: <b>${eqs.length}</b> equipo(s) en ${ents} entidad(es), de cualquier modelo. En cada reporte se pueden ajustar. Los reportes ya guardados no cambian.${g0.fecha ? ` Última modificación: ${UI.fecha(g0.fecha)}.` : ''}</p>
+        <div class="actions" style="margin-bottom:8px"><button type="button" class="btn sm" data-tomar title="Reemplaza las listas por las pruebas y actividades marcadas en el reporte que está abierto">Tomar las del reporte abierto</button></div>
+        <div class="grid2"><fieldset><legend>Pruebas cualitativas</legend><div data-box="pr"></div></fieldset><fieldset><legend>Actividades de mantenimiento</legend><div data-box="ac"></div></fieldset></div>`,
+      alAbrir: (mm) => {
+        const B = mm.body;
+        const leerL = () => { pr = [...B.querySelectorAll('[data-pl=pr] [data-pi]')].map((i) => i.value.trim()); ac = [...B.querySelectorAll('[data-pl=ac] [data-pi]')].map((i) => i.value.trim()); };
+        const pintar = () => { B.querySelector('[data-box=pr]').innerHTML = lista('pr', pr); B.querySelector('[data-box=ac]').innerHTML = lista('ac', ac); };
+        B.addEventListener('click', (e) => {
+          const t = e.target.closest('button'); if (!t) return; const box = t.closest('[data-pl]'); const k = box?.dataset.pl;
+          if (t.matches('[data-tomar]')) { pr = [...(actual.pruebas || [])]; ac = [...(actual.actividades || [])]; pintar(); return; }
+          if (!k) return; leerL(); const arr = k === 'pr' ? pr : ac;
+          if (t.dataset.add) { arr.push(''); pintar(); const ins = B.querySelectorAll(`[data-pl=${k}] [data-pi]`); ins[ins.length - 1]?.focus(); return; }
+          if (t.dataset.rm != null) arr.splice(+t.dataset.rm, 1);
+          if (t.dataset.up != null) { const i = +t.dataset.up; [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; }
+          if (t.dataset.dn != null) { const i = +t.dataset.dn; [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]; }
+          pintar();
+        });
+        pintar(); mm.leerL = leerL;
+      },
+      acciones: [{ t: 'Cancelar' }, ...(g0.fecha ? [{ t: 'Eliminar protocolo', cls: 'bad', fn: async () => { if (!(await confirmar('¿Eliminar el protocolo de esta marca? Los reportes nuevos volverán a usar el protocolo de cada equipo o el del formato.', 'Eliminar'))) return false; const nx = { ...todos }; delete nx[key]; await S.upsert('formatos', { clave: 'protocolos_grupo', datos: nx }); st.fmt.protocolos_grupo = nx; S.log('EDITAR', 'formatos', null, `Protocolo de mantenimiento eliminado: ${eq.nombre} · ${eq.marca}`); toast('Protocolo de la marca eliminado'); } }] : []),
+        { t: 'Guardar protocolo', cls: 'pri', fn: async (mm) => {
+          mm.leerL(); const g = { nombre: String(eq.nombre).toUpperCase(), marca: String(eq.marca).toUpperCase(), pruebas: pr.filter(Boolean), actividades: ac.filter(Boolean), fecha: UI.hoy(), por: st.perfil?.usuario || '' };
+          if (!g.pruebas.length && !g.actividades.length) { toast('Agregue al menos una prueba o actividad', true); return false; }
+          let base = {}; try { base = (await S.list('formatos')).find((x) => x.clave === 'protocolos_grupo')?.datos || {}; } catch {}
+          const nx = { ...base, [key]: g };
+          await S.upsert('formatos', { clave: 'protocolos_grupo', datos: nx }); st.fmt.protocolos_grupo = nx;
+          S.log('EDITAR', 'formatos', null, `Protocolo de mantenimiento de ${g.nombre} · ${g.marca}: ${g.pruebas.length} pruebas, ${g.actividades.length} actividades (${eqs.length} equipos)`);
+          toast(`Protocolo guardado para ${eqs.length} equipo(s) ${g.nombre} · ${g.marca}`); alGuardar?.(g);
+        } }] });
+  };
+  // guarda (o crea si no existe) el protocolo de la marca a partir de una búsqueda / IA
+  A.guardarProtGrupo = async (eq, prot, { reemplazar = false, origen = '' } = {}) => {
+    const key = A.grupoProtKey(eq); if (!key || !prot || (!(prot.pruebas || []).length && !(prot.actividades || []).length)) return false;
+    let base = {}; try { base = (await S.list('formatos')).find((x) => x.clave === 'protocolos_grupo')?.datos || {}; } catch {}
+    if (base[key] && !reemplazar) return false;
+    const nx = { ...base, [key]: { nombre: String(eq.nombre).toUpperCase(), marca: String(eq.marca).toUpperCase(), pruebas: (prot.pruebas || []).filter(Boolean), actividades: (prot.actividades || []).filter(Boolean), fecha: UI.hoy(), por: st.perfil?.usuario || '', origen } };
+    await S.upsert('formatos', { clave: 'protocolos_grupo', datos: nx }); st.fmt.protocolos_grupo = nx;
+    S.log('EDITAR', 'formatos', null, `Protocolo de mantenimiento de ${nx[key].nombre} · ${nx[key].marca} (${origen || 'búsqueda'})`);
+    return true;
+  };
   const repLeer = (root, id) => [...root.querySelectorAll(`[data-rep="${id}"] .ri`)].map((ri) => { const o = {}; ri.querySelectorAll('[data-k]').forEach((i) => { o[i.dataset.k] = i.value.trim(); }); return o; }).filter((o) => Object.values(o).some((v) => v && !['Pasa', 'No pasa', 'N/A'].includes(v)));
   const repBind = (root) => root.addEventListener('click', (e) => {
     const a = e.target.closest('[data-addrep]'); if (a) { a.insertAdjacentHTML('beforebegin', repFila(JSON.parse(a.dataset.addrep))); return; }
@@ -1305,7 +1358,9 @@
     const fp = st.fmt.mto_preventivo;
     let fRecibe = m?.firma_recibe || null, fRealizo = m?.firma_realizo || st.firma || null, recibeNueva = false;
     // protocolo del equipo (Google + IA o manuales): pre-llena los reportes nuevos
-    const pm = !m && tipo === 'preventivo' ? eq.hv?.protocolo_mto : null;
+    // v264: protocolo por tipo de equipo y marca (ej. TENSIÓMETRO · GMD), común a todos esos equipos; si no hay, el del equipo
+    const gKey = A.grupoProtKey(eq), pg = gKey ? (st.fmt.protocolos_grupo || {})[gKey] : null;
+    const pm = !m && tipo === 'preventivo' ? (pg?.pruebas?.length || pg?.actividades?.length ? { ...pg, origen: `protocolo de ${pg.nombre} · ${pg.marca}` } : eq.hv?.protocolo_mto) : null;
     const pruebasIni = d.pruebas || (pm?.pruebas?.length ? pm.pruebas : fp.pruebas || []).map((p) => ({ item: p, r: 'Pasa' }));
     // v241: producto de limpieza y desinfección de IBCOL, siempre presente (y marcado en los reportes preventivos nuevos)
     const EUC_ACT = 'Limpieza y desinfección con Eucida Advanced', EUC_H = 'Eucida Advanced', EUC_REP = 'Eucida Advanced (limpieza y desinfección)';
@@ -1332,6 +1387,7 @@
       </div>
       ${tipo === 'preventivo' ? `<fieldset><legend>2. Puntos de inspección</legend>
         ${esProp() ? `<div class="ia-mto"><button type="button" class="btn" data-iamto>${I.ia} Completar con IA (manuales + Google)</button><span class="muted" data-iamto-est>${pm ? `Pre-llenado con el protocolo del equipo (${h(pm.origen || 'IA')}, ${UI.fecha(pm.fecha)}).` : 'Lee los manuales, fichas técnicas y guías del equipo y busca en Google para proponer pruebas, actividades y observaciones.'}</span></div>` : ''}
+        ${esProp() && gKey ? `<div class="ia-mto" data-pgrupo style="margin-top:6px"><button type="button" class="btn" data-pgedit title="Pruebas cualitativas y actividades comunes a todos los ${h(eq.nombre)} de marca ${h(eq.marca)}, en todas las entidades">${I.edit} Protocolo ${h(String(eq.nombre).toUpperCase())} · ${h(String(eq.marca).toUpperCase())}</button>${pg ? `<button type="button" class="btn" data-pgapl title="Volver a poner en este reporte las pruebas y actividades del protocolo de la marca">Aplicar al reporte</button>` : ''}<span class="muted" data-pgest>${pg ? `Este reporte trae el protocolo de la marca (${(pg.pruebas || []).length} pruebas, ${(pg.actividades || []).length} actividades · ${UI.fecha(pg.fecha)}).` : 'Aún no hay protocolo para esta marca: créelo con las pruebas y actividades de este reporte y se usará en todos esos equipos.'}</span></div>` : ''}
         <span class="lbl">Pruebas cualitativas (máximo 12 en el formato)</span><div data-pruebas-box>${rep('pruebas', [{ k: 'item', ph: 'Prueba', w: '3fr' }, { k: 'r', ph: 'Resultado', opts: ['Pasa', 'No pasa', 'N/A'] }], pruebasIni)}</div>
         <div data-acts-box>${f.checks('actividades', 'Actividades de mantenimiento (máximo 12 en el formato)', actsTodas, actsSel)}</div>${f.area('otras_act', 'Otras actividades (una por línea)', '', { rows: 2 })}${UI.dictarBtn('actividades', 'Dictar actividades')}<p class="muted mic-ayuda">Al dictar, las actividades que coinciden con la lista se marcan solas; las demás se escriben en «Otras actividades». Diga «siguiente» para pasar a otra actividad.</p></fieldset>` : ''}
       ${tipo === 'correctivo' ? `<fieldset><legend>Falla y reparación</legend><div class="fields">${f.area('falla', 'Falla reportada *', d.falla, { rows: 2 })}${f.area('diagnostico', 'Diagnóstico', d.diagnostico, { rows: 2 })}${f.sel('causa', 'Causa', ['Desgaste', 'Mal uso', 'Falla eléctrica', 'Falla de fábrica', 'Accidente', 'Falta de mantenimiento', 'Otra'], d.causa)}
@@ -1370,6 +1426,18 @@
         mm.body.querySelectorAll('[data-addnota]').forEach((b) => { b.onclick = () => { const t = notasCr[+b.dataset.addnota].texto; const ob = mm.body.querySelector('[name=observaciones]'); if (ob.value.includes(t)) return toast('Esa anotación ya está en Observaciones'); ob.value = [ob.value.trim(), t].filter(Boolean).join('\n'); toast('Anotación agregada a Observaciones'); }; });
         firmaBind(mm.body, null, (i, dd) => { if (i === 0) { fRecibe = dd; recibeNueva = true; } else fRealizo = dd; }, { titulos: ['Firma de quien recibe', 'Firma de quien realizó'], actual: [null, st.firma] });
         const c = mm.body.querySelector('[data-cert]'); if (c) c.onchange = (e) => { cert = e.target.files[0] || null; };
+        // v264: protocolo por tipo y marca
+        const ACT_LBL0 = 'Actividades de mantenimiento (máximo 12 en el formato)';
+        const aplicarProt = (g) => {
+          if ((g.pruebas || []).length) mm.body.querySelector('[data-pruebas-box]').innerHTML = rep('pruebas', [{ k: 'item', ph: 'Prueba', w: '3fr' }, { k: 'r', ph: 'Resultado', opts: ['Pasa', 'No pasa', 'N/A'] }], g.pruebas.map((p) => ({ item: p, r: 'Pasa' })));
+          if ((g.actividades || []).length) mm.body.querySelector('[data-acts-box]').innerHTML = f.checks('actividades', ACT_LBL0, conEuc([...new Set([...g.actividades, ...(fp.actividades || [])])], EUC_ACT), conEuc(g.actividades, EUC_ACT).slice(0, 12));
+        };
+        const bpa = mm.body.querySelector('[data-pgapl]'); if (bpa) bpa.onclick = () => { const g = (st.fmt.protocolos_grupo || {})[gKey]; if (g) { aplicarProt(g); toast('Protocolo de la marca aplicado al reporte'); } };
+        const bpe = mm.body.querySelector('[data-pgedit]');
+        if (bpe) bpe.onclick = () => {
+          const actual = { pruebas: repLeer(mm.body, 'pruebas').map((p) => p.item).filter(Boolean), actividades: [...[...mm.body.querySelectorAll('input[name=actividades]:checked')].map((i) => i.value), ...String(mm.body.querySelector('[name=otras_act]')?.value || '').split('\n').map((x) => x.trim()).filter(Boolean)] };
+          A.editarProtGrupo(eq, actual, (g) => { aplicarProt(g); const es = mm.body.querySelector('[data-pgest]'); if (es) es.textContent = `Protocolo de la marca guardado y aplicado (${g.pruebas.length} pruebas, ${g.actividades.length} actividades).`; });
+        };
         // Completar con IA: manuales / fichas / guías del equipo + Google
         const bia = mm.body.querySelector('[data-iamto]');
         if (bia) bia.onclick = async () => {
