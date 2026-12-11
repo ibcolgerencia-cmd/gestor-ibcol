@@ -201,6 +201,52 @@
   const GEN = { pruebas: ['Inspección física general', 'Encendido y funcionamiento', 'Controles e indicadores', 'Accesorios completos y en buen estado', 'Prueba funcional general'], actividades: ['Limpieza externa y de accesorios', 'Revisión de cable de poder y conexiones (si aplica)', 'Ajuste de tornillería y partes sueltas', 'Prueba funcional'], observaciones: ['Equipo en buen estado y funcionamiento.'] };
   A.protKB = (nombre) => { const k = KB.find((x) => x.re.test(String(nombre || ''))); const o = k || GEN; return { pruebas: [...o.pruebas].slice(0, 12), actividades: [...o.actividades].slice(0, 12), observaciones: [...o.observaciones], base: !!k }; };
 
+  // v267 · más actividades para elegir en el reporte (salen sin marcar, además de las del protocolo)
+  const M = (re, l) => ({ re, l });
+  const MAS = [
+    M(/tensi[oó]metro|esfigmo/i, ['Prueba de fugas con presión sostenida a 200 mmHg por 1 minuto', 'Verificación del manómetro en 3 puntos contra patrón (50, 150 y 250 mmHg)', 'Cambio de pera, válvula o brazalete si presenta daño', 'Lavado del brazalete y secado al aire', 'Revisión de la vejiga (sin fisuras)', 'Lubricación de la válvula de aire', 'Revisión del estuche y accesorios']),
+    M(/fonendo|estetos/i, ['Cambio de olivas o diafragma desgastados', 'Ajuste del anillo de la campana', 'Revisión del vástago y la válvula de giro', 'Prueba de auscultación con golpe suave en diafragma y campana']),
+    M(/gluc[oó]metro/i, ['Control con solución de nivel bajo, normal y alto', 'Verificación del lote y vencimiento de tiras y solución', 'Cambio de batería', 'Revisión del puerto de tira con lupa', 'Borrado o descarga de la memoria según el procedimiento', 'Registro del control de calidad en el formato']),
+    M(/ox[ií]metro|pulsiox/i, ['Cambio de baterías', 'Prueba con simulador de SpO2', 'Revisión de la ventana óptica del sensor', 'Revisión de alarmas de SpO2 y pulso', 'Prueba en diferentes dedos y pacientes']),
+    M(/term[oó]metro/i, ['Comparación contra termómetro patrón en 2 puntos', 'Cambio de batería', 'Revisión de la sonda y su cable', 'Verificación de la función máx. / mín. (si aplica)', 'Revisión de la sujeción en la nevera o área']),
+    M(/termohigr/i, ['Comparación de temperatura y humedad contra patrón', 'Cambio de batería', 'Revisión de la sonda externa', 'Borrado de máximos y mínimos', 'Ubicación correcta en el área (lejos de fuentes de calor)']),
+    M(/b[aá]scula|balanza|pesa\b/i, ['Verificación con pesas patrón en 3 puntos del rango', 'Prueba de excentricidad (carga en las esquinas)', 'Prueba de repetibilidad', 'Nivelación de la plataforma', 'Ajuste de cero / tara', 'Cambio de baterías o revisión del adaptador', 'Revisión del gancho, cadenas o bandeja (si aplica)']),
+    M(/tall[ií]metro|infant[oó]metro/i, ['Verificación con cinta métrica patrón', 'Ajuste del tope o cursor', 'Revisión de la escala (legible y sin desgaste)', 'Fijación a la pared o base']),
+    M(/[oó]rganos|otoscop|oftalmoscop/i, ['Cambio de bombillo o LED', 'Cambio o carga de baterías', 'Limpieza de lentes con paño óptico', 'Revisión de la rueda de lentes del oftalmoscopio', 'Revisión de espéculos y su ajuste', 'Revisión del mango y la conexión']),
+    M(/l[aá]mpara|cuello de cisne/i, ['Cambio de bombillo o LED', 'Ajuste de las articulaciones del brazo', 'Revisión del interruptor', 'Revisión de las ruedas o base', 'Limpieza del reflector o difusor']),
+    M(/electrocardi|\becg\b|\bekg\b/i, ['Prueba de las 12 derivaciones con simulador', 'Cambio de papel térmico', 'Revisión y carga de batería', 'Revisión de pinzas y peras', 'Actualización de fecha y hora', 'Prueba de seguridad eléctrica (fuga y tierra)', 'Impresión de prueba']),
+    M(/desfibril|\bdea\b/i, ['Prueba de energía en varios niveles', 'Revisión de la fecha de vencimiento de parches', 'Prueba de autodiagnóstico', 'Revisión de palas y cable', 'Prueba de seguridad eléctrica']),
+    M(/monitor/i, ['Prueba de cada parámetro con simulador (ECG, SpO2, PANI, temperatura)', 'Prueba de alarmas audibles y visuales', 'Revisión de brazaletes, sensores y cables', 'Revisión y prueba de batería', 'Prueba de seguridad eléctrica']),
+    M(/doppler/i, ['Revisión del transductor y su cable', 'Cambio de batería', 'Prueba de sonido con gel', 'Limpieza del transductor sin abrasivos']),
+    M(/nebuliz/i, ['Cambio del filtro de aire', 'Medición del flujo de salida', 'Revisión de la manguera y el vaso nebulizador', 'Limpieza de la rejilla de ventilación']),
+    M(/succi[oó]n|aspirador/i, ['Medición de la presión negativa máxima', 'Cambio de filtro bacteriano', 'Revisión del frasco, tapa y flotador', 'Revisión de mangueras', 'Prueba de la válvula de rebose']),
+    M(/concentrador/i, ['Medición de la concentración de oxígeno', 'Limpieza o cambio de filtros', 'Revisión del flujómetro', 'Prueba de alarmas', 'Revisión del humidificador']),
+    M(/centr[ií]fug/i, ['Verificación de la velocidad con tacómetro', 'Verificación del temporizador con cronómetro', 'Revisión del freno', 'Balanceo y revisión de camisas / porta tubos', 'Revisión de escobillas del motor', 'Prueba del seguro de la tapa', 'Limpieza de la cámara']),
+    M(/nevera|refriger|congelador|minibar/i, ['Verificación de la temperatura interna con termómetro patrón', 'Limpieza del condensador', 'Revisión del empaque de la puerta (prueba de la hoja)', 'Descongelación', 'Revisión del drenaje', 'Revisión del termostato', 'Revisión de la ubicación (ventilación y distancia de la pared)']),
+    M(/autoclave|esteriliz/i, ['Prueba de Bowie-Dick (si aplica)', 'Lectura de indicador biológico', 'Limpieza de la cámara y bandejas', 'Cambio del agua del depósito', 'Revisión de la válvula de seguridad', 'Revisión del manómetro y termómetro', 'Revisión del empaque de la puerta', 'Revisión de la impresora o registro del ciclo']),
+    M(/unidad odont|sill[oó]n odont/i, ['Purga de líneas de agua', 'Limpieza de filtros de succión', 'Revisión de la lámpara de la unidad', 'Revisión de los movimientos de la silla', 'Revisión de mangueras y acoples de piezas de mano', 'Revisión de la escupidera y el vaso', 'Lubricación de articulaciones']),
+    M(/pieza de mano|pieza (de )?(alta|baja|recta)|punta recta|micromotor|turbina|contra ?[aá]ngulo/i, ['Lubricación con aceite del fabricante', 'Revisión de rodamientos', 'Prueba de giro sin carga', 'Revisión del empaque del acople', 'Esterilización en autoclave según el fabricante']),
+    M(/fotocur|l[aá]mpara de luz/i, ['Medición de intensidad con radiómetro', 'Limpieza de la guía de luz', 'Revisión y carga de batería', 'Verificación del temporizador', 'Revisión del protector ocular']),
+    M(/compresor/i, ['Purga del tanque', 'Revisión del nivel de aceite (si aplica)', 'Limpieza o cambio del filtro de aire', 'Revisión del presostato', 'Revisión de la válvula de seguridad', 'Revisión de fugas en mangueras y acoples', 'Revisión del secador']),
+    M(/rayos x|rx\b|radiograf/i, ['Revisión del brazo articulado y frenos', 'Prueba del disparador y temporizador', 'Revisión de señalización y luz de advertencia', 'Revisión de elementos de protección (delantal, collarín)', 'Control de calidad según Res. 482 de 2018']),
+    M(/scaler|cavitr|profil[aá]x/i, ['Cambio de puntas desgastadas', 'Revisión del flujo de agua', 'Revisión del acople a la unidad', 'Esterilización de pieza de mano y puntas']),
+    M(/ultrason/i, ['Prueba de cavitación del cabezal con agua', 'Verificación del temporizador con cronómetro', 'Revisión del área de radiación efectiva del cabezal', 'Prueba de seguridad eléctrica']),
+    M(/tens\b|electroestim|electroterap|estimulador/i, ['Prueba de salida con osciloscopio o carga resistiva', 'Cambio de electrodos', 'Cambio de batería', 'Revisión de conectores de los canales', 'Verificación del temporizador']),
+    M(/ec[oó]graf/i, ['Revisión de transductores (cubierta, cable, conector)', 'Prueba de imagen con fantoma o gel', 'Limpieza de filtros de ventilación', 'Revisión de la impresora / almacenamiento', 'Respaldo de la configuración', 'Prueba de seguridad eléctrica']),
+    M(/microscop/i, ['Limpieza de oculares y objetivos con paño óptico', 'Revisión del enfoque macro y micro', 'Cambio de bombillo o LED', 'Revisión de la platina y el carro', 'Alineación del condensador']),
+    M(/in ?cubad|ba[nñ]o (serol|mar[ií]a)|horno|estufa/i, ['Verificación de temperatura contra patrón', 'Revisión del termostato y la resistencia', 'Limpieza de la cámara', 'Revisión del empaque de la puerta', 'Cambio del agua (baño serológico)']),
+    M(/hidrocolector|parafin/i, ['Descalcificación del tanque', 'Cambio del agua o la parafina', 'Verificación de la temperatura con termómetro patrón', 'Revisión de la rejilla y las compresas']),
+    M(/caminadora|el[ií]ptica|escalador|bicicleta|m[aá]quina multifuncional/i, ['Lubricación de la banda', 'Alineación y tensión de la banda', 'Revisión del motor y escobillas', 'Revisión de cables y poleas', 'Prueba de la llave de seguridad']),
+    M(/micropipeta|pipeta/i, ['Verificación gravimétrica en 3 volúmenes', 'Cambio de O-rings', 'Lubricación del pistón', 'Revisión del expulsor']),
+    M(/qu[ií]mica|hematolog|analizador|orina|cuenta c[eé]lulas/i, ['Lavado y mantenimiento diario / semanal del fabricante', 'Cambio de filtros y tubería', 'Calibración con calibrador del fabricante', 'Corrida de controles de calidad (niveles)', 'Revisión de la lámpara']),
+    M(/nevera.*transporte|caja t[eé]rmica|termo\b/i, ['Verificación del termómetro del contenedor', 'Prueba de conservación de temperatura (tiempo)', 'Revisión de las pilas refrigerantes']),
+  ];
+  const COMUN = ['Inspección visual general del equipo', 'Verificación de rótulo de inventario y código', 'Verificación de condiciones ambientales del área', 'Prueba funcional con el usuario', 'Recomendaciones de uso al personal', 'Actualización de la hoja de vida y el registro de mantenimiento'];
+  const COMUN_ELEC = ['Prueba de seguridad eléctrica (corriente de fuga y resistencia a tierra)', 'Revisión de fusibles y tarjeta electrónica', 'Revisión del estado de la batería', 'Limpieza interna y soplado de polvo'];
+  const ELEC_RE = /monitor|electro|desfibril|ec[oó]graf|centr[ií]fug|nevera|refriger|autoclave|compresor|concentrador|nebuliz|succi|tens\b|ultrason|incubad|ba[nñ]o|horno|estufa|hidrocol|parafin|l[aá]mpara|fotocur|analizador|qu[ií]mica|hematolog|caminadora|microscop|digitaliz|aire|planta|amalgam|agitador|desionizador|rayos|unidad odont/i;
+  // lista de actividades para elegir (sin las que ya trae el protocolo); se pueden quitar o agregar en el editor
+  A.protKBOpc = (nombre) => { const n = String(nombre || ''); const kb = A.protKB(n); const l = [...kb.actividades, ...MAS.filter((x) => x.re.test(n)).flatMap((x) => x.l), ...(ELEC_RE.test(n) ? COMUN_ELEC : []), ...COMUN]; return [...new Set(l)]; };
+
   // tiempo empleado típico (mediana, redondeada a 15 min) de los reportes preventivos ya hechos de esos equipos
   const aMin = (t) => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
   const aHH = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
@@ -221,10 +267,11 @@
     for (const [k, l] of Object.entries(grupos)) {
       const e = l[0]; const kb = A.protKB(e.nombre);
       const tt = A.tiempoTipico(l, mtos);
-      if (nx[k] && !reemplazar) { if (!(nx[k].observaciones || []).length) { nx[k] = { ...nx[k], observaciones: kb.observaciones }; obsAgregadas++; } if (!nx[k].tiempo && tt) { nx[k] = { ...nx[k], tiempo: tt }; tiempos++; } continue; }
+      const opc = A.protKBOpc(e.nombre);
+      if (nx[k] && !reemplazar) { if (!(nx[k].act_opciones || []).length) nx[k] = { ...nx[k], act_opciones: opc.filter((x) => !(nx[k].actividades || []).includes(x)) }; if (!(nx[k].observaciones || []).length) { nx[k] = { ...nx[k], observaciones: kb.observaciones }; obsAgregadas++; } if (!nx[k].tiempo && tt) { nx[k] = { ...nx[k], tiempo: tt }; tiempos++; } continue; }
       if (tt) tiempos++;
       if (nx[k]) cambiados++; else nuevos++;
-      nx[k] = { nombre: String(e.nombre).toUpperCase(), marca: String(e.marca).toUpperCase(), pruebas: kb.pruebas, actividades: kb.actividades, observaciones: kb.observaciones, tiempo: tt || '01:00', fecha: UI.hoy(), por: A.st.perfil?.usuario || '', origen: kb.base ? 'Base IBCOL' : 'Base IBCOL (genérico)' };
+      nx[k] = { nombre: String(e.nombre).toUpperCase(), marca: String(e.marca).toUpperCase(), pruebas: kb.pruebas, actividades: kb.actividades, act_opciones: opc.filter((x) => !kb.actividades.includes(x)), observaciones: kb.observaciones, tiempo: tt || '01:00', fecha: UI.hoy(), por: A.st.perfil?.usuario || '', origen: kb.base ? 'Base IBCOL' : 'Base IBCOL (genérico)' };
     }
     await S.upsert('formatos', { clave: 'protocolos_grupo', datos: nx }); A.st.fmt.protocolos_grupo = nx;
     S.log('EDITAR', 'formatos', null, `Protocolos de mantenimiento por marca: ${nuevos} nuevos, ${cambiados} reemplazados, ${obsAgregadas} con observaciones agregadas, ${tiempos} con tiempo de los reportes (${Object.keys(grupos).length} tipos y marcas)`);
