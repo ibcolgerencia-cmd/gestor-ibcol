@@ -24,21 +24,25 @@
     const g0 = todos[key] || {};
     const eqs = (await S.list('equipos')).filter((x) => A.grupoProtKey(x) === key);
     const ents = new Set(eqs.map((x) => x.entidad_id)).size;
-    let pr = [...(g0.pruebas || actual.pruebas || [])], ac = [...(g0.actividades || actual.actividades || [])];
+    const tt0 = g0.tiempo ? null : (A.cargarTiemposMto ? A.tiempoTipico(eqs, await A.cargarTiemposMto()) : null);
+    let pr = [...(g0.pruebas || actual.pruebas || [])], ac = [...(g0.actividades || actual.actividades || [])], ob = [...(g0.observaciones || A.protKB?.(eq.nombre).observaciones || [])];
     const lista = (k, arr) => `<div data-pl="${k}">${arr.map((t, i) => `<div style="display:grid;grid-template-columns:28px 1fr auto auto auto;gap:6px;align-items:center;margin-bottom:5px"><span class="muted" style="text-align:right">${i + 1}.</span><input data-pi="${i}" value="${h(t)}" maxlength="90"><button type="button" class="icon-btn" data-up="${i}" aria-label="Subir" title="Subir" ${i ? '' : 'disabled'}>↑</button><button type="button" class="icon-btn" data-dn="${i}" aria-label="Bajar" title="Bajar" ${i < arr.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="icon-btn bad" data-rm="${i}" aria-label="Quitar" title="Quitar">${I.x}</button></div>`).join('') || '<p class="muted" style="margin:0 0 6px">Sin elementos.</p>'}
       <button type="button" class="btn sm" data-add="${k}">${I.mas} Agregar</button>${arr.length > 12 ? ' <span class="pill warn">El formato FMB-004 imprime máximo 12</span>' : ''}</div>`;
     modal({ titulo: `Protocolo de mantenimiento preventivo · ${String(eq.nombre).toUpperCase()} · ${String(eq.marca).toUpperCase()}`, size: 'wide',
       cuerpo: `<p class="muted" style="margin:0 0 10px">Las pruebas cualitativas y actividades de este protocolo salen en todos los reportes de mantenimiento preventivo <b>nuevos</b> de los equipos «${h(eq.nombre)}» marca «${h(eq.marca)}»: <b>${eqs.length}</b> equipo(s) en ${ents} entidad(es), de cualquier modelo. En cada reporte se pueden ajustar. Los reportes ya guardados no cambian.${g0.fecha ? ` Última modificación: ${UI.fecha(g0.fecha)}.` : ''}</p>
-        <div class="actions" style="margin-bottom:8px"><button type="button" class="btn sm" data-tomar title="Reemplaza las listas por las pruebas y actividades marcadas en el reporte que está abierto">Tomar las del reporte abierto</button></div>
-        <div class="grid2"><fieldset><legend>Pruebas cualitativas</legend><div data-box="pr"></div></fieldset><fieldset><legend>Actividades de mantenimiento</legend><div data-box="ac"></div></fieldset></div>`,
+        <div class="actions" style="margin-bottom:8px">${actual.pruebas || actual.actividades ? `<button type="button" class="btn sm" data-tomar title="Reemplaza las listas por las pruebas y actividades marcadas en el reporte que está abierto">Tomar las del reporte abierto</button>` : ''}<button type="button" class="btn sm" data-kb title="Reemplaza las tres listas por las de la base de IBCOL para este tipo de equipo">Cargar base de IBCOL</button></div>
+        <div class="grid2"><fieldset><legend>Pruebas cualitativas</legend><div data-box="pr"></div></fieldset><fieldset><legend>Actividades de mantenimiento</legend><div data-box="ac"></div></fieldset></div>
+        <fieldset style="margin-top:8px"><legend>Observaciones establecidas (en el reporte se agregan con un clic)</legend><div data-box="ob"></div></fieldset>
+        <div class="fields" style="margin-top:8px"><div class="field"><label for="pg_tiempo">Tiempo empleado establecido (hh:mm)</label><input id="pg_tiempo" data-pgt value="${h(g0.tiempo || tt0 || '01:00')}" placeholder="01:00" pattern="\\d{1,2}:\\d{2}"></div><p class="muted" style="font-size:.82rem;align-self:end">Sale en «Tiempo empleado» de los reportes nuevos; se calcula con los reportes ya hechos de estos equipos y se puede cambiar.</p></div>`,
       alAbrir: (mm) => {
         const B = mm.body;
-        const leerL = () => { pr = [...B.querySelectorAll('[data-pl=pr] [data-pi]')].map((i) => i.value.trim()); ac = [...B.querySelectorAll('[data-pl=ac] [data-pi]')].map((i) => i.value.trim()); };
-        const pintar = () => { B.querySelector('[data-box=pr]').innerHTML = lista('pr', pr); B.querySelector('[data-box=ac]').innerHTML = lista('ac', ac); };
+        const leerL = () => { pr = [...B.querySelectorAll('[data-pl=pr] [data-pi]')].map((i) => i.value.trim()); ac = [...B.querySelectorAll('[data-pl=ac] [data-pi]')].map((i) => i.value.trim()); ob = [...B.querySelectorAll('[data-pl=ob] [data-pi]')].map((i) => i.value.trim()); };
+        const pintar = () => { B.querySelector('[data-box=pr]').innerHTML = lista('pr', pr); B.querySelector('[data-box=ac]').innerHTML = lista('ac', ac); B.querySelector('[data-box=ob]').innerHTML = lista('ob', ob).replace(/maxlength="90"/g, 'maxlength="300"').replace(/<span class="pill warn">El formato FMB-004 imprime máximo 12<\/span>/, ''); };
         B.addEventListener('click', (e) => {
           const t = e.target.closest('button'); if (!t) return; const box = t.closest('[data-pl]'); const k = box?.dataset.pl;
-          if (t.matches('[data-tomar]')) { pr = [...(actual.pruebas || [])]; ac = [...(actual.actividades || [])]; pintar(); return; }
-          if (!k) return; leerL(); const arr = k === 'pr' ? pr : ac;
+          if (t.matches('[data-tomar]')) { leerL(); pr = [...(actual.pruebas || [])]; ac = [...(actual.actividades || [])]; pintar(); return; }
+          if (t.matches('[data-kb]')) { const kb = A.protKB(eq.nombre); pr = kb.pruebas; ac = kb.actividades; ob = kb.observaciones; pintar(); return; }
+          if (!k) return; leerL(); const arr = k === 'pr' ? pr : k === 'ac' ? ac : ob;
           if (t.dataset.add) { arr.push(''); pintar(); const ins = B.querySelectorAll(`[data-pl=${k}] [data-pi]`); ins[ins.length - 1]?.focus(); return; }
           if (t.dataset.rm != null) arr.splice(+t.dataset.rm, 1);
           if (t.dataset.up != null) { const i = +t.dataset.up; [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; }
@@ -49,7 +53,7 @@
       },
       acciones: [{ t: 'Cancelar' }, ...(g0.fecha ? [{ t: 'Eliminar protocolo', cls: 'bad', fn: async () => { if (!(await confirmar('¿Eliminar el protocolo de esta marca? Los reportes nuevos volverán a usar el protocolo de cada equipo o el del formato.', 'Eliminar'))) return false; const nx = { ...todos }; delete nx[key]; await S.upsert('formatos', { clave: 'protocolos_grupo', datos: nx }); st.fmt.protocolos_grupo = nx; S.log('EDITAR', 'formatos', null, `Protocolo de mantenimiento eliminado: ${eq.nombre} · ${eq.marca}`); toast('Protocolo de la marca eliminado'); } }] : []),
         { t: 'Guardar protocolo', cls: 'pri', fn: async (mm) => {
-          mm.leerL(); const g = { nombre: String(eq.nombre).toUpperCase(), marca: String(eq.marca).toUpperCase(), pruebas: pr.filter(Boolean), actividades: ac.filter(Boolean), fecha: UI.hoy(), por: st.perfil?.usuario || '' };
+          mm.leerL(); const g = { nombre: String(eq.nombre).toUpperCase(), marca: String(eq.marca).toUpperCase(), pruebas: pr.filter(Boolean), actividades: ac.filter(Boolean), observaciones: ob.filter(Boolean), tiempo: (mm.body.querySelector('[data-pgt]')?.value || '').trim() || g0.tiempo || '', fecha: UI.hoy(), por: st.perfil?.usuario || '' };
           if (!g.pruebas.length && !g.actividades.length) { toast('Agregue al menos una prueba o actividad', true); return false; }
           let base = {}; try { base = (await S.list('formatos')).find((x) => x.clave === 'protocolos_grupo')?.datos || {}; } catch {}
           const nx = { ...base, [key]: g };
@@ -63,7 +67,7 @@
     const key = A.grupoProtKey(eq); if (!key || !prot || (!(prot.pruebas || []).length && !(prot.actividades || []).length)) return false;
     let base = {}; try { base = (await S.list('formatos')).find((x) => x.clave === 'protocolos_grupo')?.datos || {}; } catch {}
     if (base[key] && !reemplazar) return false;
-    const nx = { ...base, [key]: { nombre: String(eq.nombre).toUpperCase(), marca: String(eq.marca).toUpperCase(), pruebas: (prot.pruebas || []).filter(Boolean), actividades: (prot.actividades || []).filter(Boolean), fecha: UI.hoy(), por: st.perfil?.usuario || '', origen } };
+    const nx = { ...base, [key]: { nombre: String(eq.nombre).toUpperCase(), marca: String(eq.marca).toUpperCase(), pruebas: (prot.pruebas || []).filter(Boolean), actividades: (prot.actividades || []).filter(Boolean), observaciones: base[key]?.observaciones || A.protKB?.(eq.nombre).observaciones || [], tiempo: base[key]?.tiempo || '', fecha: UI.hoy(), por: st.perfil?.usuario || '', origen } };
     await S.upsert('formatos', { clave: 'protocolos_grupo', datos: nx }); st.fmt.protocolos_grupo = nx;
     S.log('EDITAR', 'formatos', null, `Protocolo de mantenimiento de ${nx[key].nombre} · ${nx[key].marca} (${origen || 'búsqueda'})`);
     return true;
@@ -1360,7 +1364,7 @@
     // protocolo del equipo (Google + IA o manuales): pre-llena los reportes nuevos
     // v264: protocolo por tipo de equipo y marca (ej. TENSIÓMETRO · GMD), común a todos esos equipos; si no hay, el del equipo
     const gKey = A.grupoProtKey(eq), pg = gKey ? (st.fmt.protocolos_grupo || {})[gKey] : null;
-    const pm = !m && tipo === 'preventivo' ? (pg?.pruebas?.length || pg?.actividades?.length ? { ...pg, origen: `protocolo de ${pg.nombre} · ${pg.marca}` } : eq.hv?.protocolo_mto) : null;
+    const pm = !m && tipo === 'preventivo' ? (pg?.pruebas?.length || pg?.actividades?.length ? { ...pg, observaciones: '', origen: `protocolo de ${pg.nombre} · ${pg.marca}` } : eq.hv?.protocolo_mto) : null;
     const pruebasIni = d.pruebas || (pm?.pruebas?.length ? pm.pruebas : fp.pruebas || []).map((p) => ({ item: p, r: 'Pasa' }));
     // v241: producto de limpieza y desinfección de IBCOL, siempre presente (y marcado en los reportes preventivos nuevos)
     const EUC_ACT = 'Limpieza y desinfección con Eucida Advanced', EUC_H = 'Eucida Advanced', EUC_REP = 'Eucida Advanced (limpieza y desinfección)';
@@ -1379,10 +1383,11 @@
     const val = d.valoracion || (m ? [] : ['Equipo queda en funcionamiento', 'Equipo encontrado en servicio', 'Servicio concluido']);
     const titulo = { preventivo: 'Mantenimiento preventivo', correctivo: 'Mantenimiento correctivo', metrologia: 'Metrología / calibración' }[tipo];
     const fotosV = (d.fotos || []).map((x) => ({ ...x })), fotosN = [];
+    const obsEst = (pg?.observaciones?.length ? pg.observaciones : (A.protKB ? A.protKB(eq.nombre).observaciones : [])) || [];
     let cert = null;
     const cuerpo = `<form class="form" onsubmit="return false">
       <div class="fields">${f.input('numero', 'Reporte N°', numero)}${f.input('fecha', tipo === 'correctivo' ? 'Fecha de cierre' : 'Fecha', m?.fecha || fechaIni || UI.hoy(), { type: 'date' })}
-        ${tipo === 'preventivo' ? `${f.sel('frecuencia', 'Frecuencia', Object.keys(CAT.PERIODICIDAD), d.frecuencia || eq.periodicidad_mto)}${f.input('tiempo', 'Tiempo empleado (hh:mm)', d.tiempo || '01:00')}` : ''}
+        ${tipo === 'preventivo' ? `${f.sel('frecuencia', 'Frecuencia', Object.keys(CAT.PERIODICIDAD), d.frecuencia || eq.periodicidad_mto)}${f.input('tiempo', 'Tiempo empleado (hh:mm)', d.tiempo || pg?.tiempo || '01:00')}` : ''}
         ${tipo === 'correctivo' ? `${f.input('fecha_reporte', 'Fecha de reporte de la falla', d.fecha_reporte || UI.hoy(), { type: 'date' })}${f.input('horas', 'Horas de trabajo', d.horas, { type: 'number', attrs: 'step="0.5" min="0"' })}` : ''}
       </div>
       ${tipo === 'preventivo' ? `<fieldset><legend>2. Puntos de inspección</legend>
@@ -1400,7 +1405,8 @@
       ${tipo !== 'metrologia' ? `<fieldset><legend>3. Estado de valoración</legend>${f.checks('valoracion', '', CAT.VALORACION, val)}</fieldset>
         <fieldset><legend>4. Herramienta, insumos y repuestos</legend>${tipo === 'preventivo' ? `<div data-herr-box>${f.checks('herramientas', 'Herramientas e insumos', herrTodas, herrSel)}</div>` : ''}<span class="lbl">Partes utilizadas (insumos o repuestos)</span>${rep('repuestos', [{ k: 'd', ph: 'Descripción', w: '3fr' }, { k: 'c', ph: 'Cant.', type: 'number' }], repIni)}${UI.dictarBtn('repuestos', 'Dictar partes')}<p class="muted mic-ayuda">Ejemplo: «dos fusibles de 2 amperios, un filtro de aire». Cada parte queda en una fila con su cantidad.</p></fieldset>` : ''}
       ${notasCr.length ? `<div class="notas-rep"><span class="lbl">Anotaciones del cronograma${notaAuto ? ` — la de ${CAT.MESES[notaAuto.mes - 1]} ${notaAuto.anio} ya se pasó a Observaciones` : ''}</span>${notasCr.map((n, i) => `<div class="nota-rep"><b>${CAT.MESES[n.mes - 1]} ${n.anio}:</b> <span>${h(n.texto)}</span> <button type="button" class="btn sm" data-addnota="${i}">Agregar a observaciones</button></div>`).join('')}</div>` : ''}
-      <div class="fields">${f.area('observaciones', '5. Observaciones generales', tipo !== 'correctivo' && !m ? obsIni : d.observaciones, { rows: 3 })}</div>${UI.dictarBtn('observaciones', 'Dictar observaciones')}${UI.dictadoSoportado ? '<p class="muted mic-ayuda">Dictado por voz: pulse el micrófono, hable y púlselo de nuevo para terminar. Diga «punto», «coma» o «siguiente» (nueva línea). Necesita internet y permiso del micrófono.</p>' : '<p class="muted mic-ayuda">Para dictar por voz abra el gestor en Chrome o Edge (o Safari en iPhone).</p>'}
+      <div class="fields">${f.area('observaciones', '5. Observaciones generales', tipo !== 'correctivo' && !m ? obsIni : d.observaciones, { rows: 3 })}</div>
+      ${tipo !== 'metrologia' && obsEst.length ? `<div class="obs-est" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px"><span class="muted" style="font-size:.82rem">Observaciones establecidas${pg ? ` (${h(pg.nombre)} · ${h(pg.marca)})` : ''}:</span>${obsEst.map((o, i) => `<button type="button" class="btn sm" data-obsest="${i}" title="Agregar a las observaciones">+ ${h(o.length > 70 ? o.slice(0, 68) + '…' : o)}</button>`).join('')}</div>` : ''}${UI.dictarBtn('observaciones', 'Dictar observaciones')}${UI.dictadoSoportado ? '<p class="muted mic-ayuda">Dictado por voz: pulse el micrófono, hable y púlselo de nuevo para terminar. Diga «punto», «coma» o «siguiente» (nueva línea). Necesita internet y permiso del micrófono.</p>' : '<p class="muted mic-ayuda">Para dictar por voz abra el gestor en Chrome o Edge (o Safari en iPhone).</p>'}
       ${tipo !== 'metrologia' ? `<fieldset><legend>Firmas</legend><div class="fields">${f.input('recibe_nombre', 'Recibido a satisfacción: nombre', d.recibe_nombre)}${f.input('recibe_cargo', 'Cargo', d.recibe_cargo)}</div>
         <div class="grid2">${firmaBtn('Firma de quien recibe', fRecibe)}${firmaBtn(`Firma de quien realizó (${h(st.emp.responsable)})`, fRealizo)}</div>
         <label class="checks" style="margin-top:8px"><input type="checkbox" name="firmar_digital" data-single ${m && !d.firma_digital ? '' : 'checked'}> <b>Firmar digitalmente</b> <span class="muted">— estampa la firma en “REALIZÓ” y genera un código de verificación del reporte</span></label></fieldset>` : ''}
@@ -1423,6 +1429,7 @@
           pintarF();
         }
         mm.body.querySelectorAll('[data-mic]').forEach((b) => { b.onclick = () => UI.dictar(b, (t) => A.dictadoMto(mm.body, b.dataset.mic, t), mm.body.querySelector(`[data-mic-prev="${b.dataset.mic}"]`)); });
+        mm.body.querySelectorAll('[data-obsest]').forEach((b) => { b.onclick = () => { const t = obsEst[+b.dataset.obsest]; const ob = mm.body.querySelector('[name=observaciones]'); if (ob.value.includes(t)) return toast('Esa observación ya está'); ob.value = [ob.value.trim(), t].filter(Boolean).join('\n'); }; });
         mm.body.querySelectorAll('[data-addnota]').forEach((b) => { b.onclick = () => { const t = notasCr[+b.dataset.addnota].texto; const ob = mm.body.querySelector('[name=observaciones]'); if (ob.value.includes(t)) return toast('Esa anotación ya está en Observaciones'); ob.value = [ob.value.trim(), t].filter(Boolean).join('\n'); toast('Anotación agregada a Observaciones'); }; });
         firmaBind(mm.body, null, (i, dd) => { if (i === 0) { fRecibe = dd; recibeNueva = true; } else fRealizo = dd; }, { titulos: ['Firma de quien recibe', 'Firma de quien realizó'], actual: [null, st.firma] });
         const c = mm.body.querySelector('[data-cert]'); if (c) c.onchange = (e) => { cert = e.target.files[0] || null; };
@@ -1974,14 +1981,33 @@
   };
 
   // =================================================================== FORMATOS
+  // v265 · protocolos de mantenimiento preventivo por tipo de equipo y marca
+  const pintarProtGr = async () => {
+    const el = document.getElementById('protgr'); if (!el) return;
+    const [eqs, fm] = await Promise.all([S.list('equipos'), S.list('formatos')]);
+    const g = fm.find((x) => x.clave === 'protocolos_grupo')?.datos || {}; st.fmt.protocolos_grupo = g;
+    const grupos = {}; eqs.forEach((e) => { const k = A.grupoProtKey(e); if (k) (grupos[k] = grupos[k] || []).push(e); });
+    const faltan = Object.keys(grupos).filter((k) => !g[k]).length, sinMarca = eqs.filter((e) => !A.grupoProtKey(e)).length;
+    const filas = Object.entries(grupos).sort((a, b) => a[0].localeCompare(b[0]));
+    el.innerHTML = `<header><div><h2>Protocolos de mantenimiento preventivo por tipo de equipo y marca</h2><span class="muted" style="font-size:.85rem">Pruebas cualitativas, actividades, observaciones y tiempo empleado establecidos que salen en los reportes FMB-004 nuevos de todos los equipos con ese nombre y marca. ${filas.length} tipos y marcas en el inventario · ${faltan} sin protocolo${sinMarca ? ` · ${sinMarca} equipos sin marca usan la base de IBCOL por tipo` : ''}.</span></div>
+      <div class="actions">${faltan ? `<button class="btn pri" data-act="pgCrear">Crear los que faltan (${faltan})</button>` : ''}<button class="btn" data-act="pgRehacer" title="Reemplaza todos los protocolos por los de la base de IBCOL">Rehacer todos con la base de IBCOL</button></div></header>
+      <div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th>Equipo</th><th>Marca</th><th>Equipos</th><th>Pruebas</th><th>Actividades</th><th>Observ.</th><th>Tiempo</th><th>Origen</th><th></th></tr></thead><tbody>
+      ${filas.map(([k, l]) => { const x = g[k]; return `<tr><td>${h(l[0].nombre)}</td><td>${h(l[0].marca)}</td><td class="num">${l.length}</td>${x ? `<td class="num">${(x.pruebas || []).length}</td><td class="num">${(x.actividades || []).length}</td><td class="num">${(x.observaciones || []).length}</td><td class="mono">${h(x.tiempo || '—')}</td><td style="font-size:.8rem">${h(x.origen || 'Manual')} · ${UI.fecha(x.fecha)}</td>` : '<td colspan="5"><span class="pill warn">Sin protocolo</span></td>'}<td><button class="icon-btn" data-act="pgEd" data-k="${h(k)}" aria-label="Editar protocolo" title="Editar">${I.edit}</button></td></tr>`; }).join('')}</tbody></table></div>`;
+    el._grupos = grupos;
+  };
   A.V.formatos = async () => {
     const nombres = { mediciones: 'Recomendaciones para mediciones (9.5)', hoja_vida: 'Hoja de vida', inventario: 'Inventario', cronograma: 'Cronogramas', mto_preventivo: 'Mantenimiento preventivo', mto_correctivo: 'Mantenimiento correctivo', metrologia: 'Metrología', alertas: 'Bitácora alertas sanitarias', evento: 'Reporte tecnovigilancia', acta_baja: 'Acta de baja', acta_entrega: 'Acta de entrega', cotizacion: 'Cotización', cuenta_cobro: 'Cuenta de cobro', glucometro: 'Control calidad glucómetro', cronograma_metro: 'Cronograma de metrología (FMB-003)', programa_tv: 'Programa de tecnovigilancia (documento)', acto_tv: 'Acto administrativo de tecnovigilancia (AA-PGTV-035)', temp_ambiente: 'Temperatura ambiente y humedad relativa', temp_refrigeracion: 'Temperatura de refrigeración (neveras)', temp_congelacion: 'Temperatura de congelación', prot_limpieza: 'Protocolo limpieza y desinfección', prot_mantenimiento: 'Programa de mantenimiento biomédico', prot_glucometro: 'Procedimiento control de calidad glucómetro', prot_capacitacion: 'Programa de capacitación – educación continua', prot_plan_cap: 'Plan de capacitación – educación continua', prot_adquisicion: 'Procedimiento adquisición de nuevas tecnologías', prot_metrologia: 'Programa de aseguramiento metrológico', prot_suficiencia: 'Suficiencia de equipos biomédicos', prot_seguridad: 'Protocolo seguridad y manejo de tecnología', test_tv: 'Pre y post test (tecnovigilancia)', asistencia_tv: 'Lista de asistencia (capacitación)', plan_cap_tv: 'Plan de capacitación semestral', indicadores_tv: 'Gestión de indicadores de tecnovigilancia' };
     A.content().innerHTML = `<div class="page-head"><div><span class="eyebrow">Control documental</span><h1>Formatos</h1><span class="muted">Los cambios aplican a todos los PDF que se generen desde ahora. Solo el propietario puede modificarlos.</span></div></div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Formato</th><th>Título impreso</th><th>Código</th><th>Versión</th><th>Fecha aprobación</th><th></th></tr></thead><tbody>
       ${Object.keys(CAT.FORMATOS).map((k) => { const x = st.fmt[k] || (st.fmt[k] = JSON.parse(JSON.stringify(CAT.FORMATOS[k] || {}))); return `<tr><td><b>${nombres[k] || k}</b></td><td>${h(x.titulo)}</td><td class="mono">${h(x.codigo)}</td><td class="mono">${h(x.version)}</td><td class="num">${UI.fecha(x.fecha)}</td><td class="r"><button class="btn sm" data-act="editF" data-k="${k}">${I.edit} Modificar</button></td></tr>`; }).join('')}
       </tbody></table></div>
+      <section class="panel" id="protgr"></section>
       <section class="panel" id="biblio"></section>`;
+    pintarProtGr();
     A.acts({
+      pgCrear: async () => { toast('Creando protocolos…'); const r = await A.generarProtocolos(); toast(`${r.nuevos} protocolos creados${r.obsAgregadas ? ` · observaciones agregadas a ${r.obsAgregadas}` : ''}`); pintarProtGr(); },
+      pgRehacer: async () => { if (!(await confirmar('¿Reemplazar TODOS los protocolos por marca por los de la base de IBCOL? Se pierden los cambios hechos a mano en las pruebas, actividades y observaciones.', 'Reemplazar todos'))) return; const r = await A.generarProtocolos({ reemplazar: true }); toast(`${r.nuevos + r.cambiados} protocolos con la base de IBCOL`); pintarProtGr(); },
+      pgEd: (d) => { const l = document.getElementById('protgr')?._grupos?.[d.k]; if (l) A.editarProtGrupo(l[0], {}, () => pintarProtGr()); },
       editF: (d) => {
         if (d.k === 'mediciones') return editMediciones();
         const x = st.fmt[d.k] || CAT.FORMATOS[d.k] || {}, lista = (a) => (a || []).join('\n');
