@@ -1389,7 +1389,9 @@
     const actsOpc = tipo === 'preventivo' ? (pg?.act_opciones?.length ? pg.act_opciones : (A.protKBOpc?.(eq.nombre) || [])) : [];
     const actsTodas = tipo === 'preventivo' ? conEuc([...new Set([...(d.actividades || []), ...(pm?.actividades || []), ...actsOpc, ...(fp.actividades || [])])], EUC_ACT) : [...new Set([...(d.actividades || []), ...(pm?.actividades || []), ...(fp.actividades || [])])];
     let herrSel = d.herramientas || (pm?.herramientas?.length ? (fp.herramientas || []).filter((x) => pm.herramientas.some((y) => y.toLowerCase().includes(x.toLowerCase()) || x.toLowerCase().includes(y.toLowerCase()))) : []);
-    const herrTodas = [...new Set([...(fp.herramientas || []), EUC_H, ...(d.herramientas || [])])];
+    // v269: más herramientas e insumos de IBCOL para elegir en todos los reportes preventivos
+    const HERR_IB = ['Limpiador electrónico', 'Esponja de brillo', 'Lija delgada', 'Limpiador de lentes'];
+    const herrTodas = [...new Set([...(fp.herramientas || []), EUC_H, ...HERR_IB.filter((x) => !(fp.herramientas || []).some((y) => y.toLowerCase() === x.toLowerCase())), ...(d.herramientas || [])])];
     if (!m && tipo === 'preventivo' && !herrSel.includes(EUC_H)) herrSel = [...herrSel, EUC_H];
     const repIni = d.repuestos || (!m && tipo === 'preventivo' ? [{ d: EUC_REP, c: 1 }] : []);
     const obsBase = d.observaciones ?? (pm?.observaciones || '');
