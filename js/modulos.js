@@ -981,7 +981,8 @@
   A.marcarCrono = async (eq, tipo, fecha) => {
     const d = new Date(fecha + 'T12:00:00'), anio = d.getFullYear(), mes = d.getMonth() + 1, sem = Math.min(4, Math.ceil(d.getDate() / 7));
     let c = (await S.list('cronogramas', { entidad_id: eq.entidad_id, equipo_id: eq.id, tipo, anio }))[0];
-    if (!c) c = await S.insert('cronogramas', { entidad_id: eq.entidad_id, equipo_id: eq.id, tipo, anio, plan: A.planDesde(tipo === 'metrologia' ? eq.periodicidad_metro : eq.periodicidad_mto, 1, 2) });
+    // v271: si el equipo no tiene cronograma ese año, solo se marca la semana ejecutada (no se programa nada por su cuenta)
+    if (!c) c = await S.insert('cronogramas', { entidad_id: eq.entidad_id, equipo_id: eq.id, tipo, anio, plan: {} });
     const plan = { ...(c.plan || {}) };
     const k = Object.keys(plan).find((x) => +x.split('-')[0] === mes && ['P', 'N'].includes(plan[x])) || `${mes}-${sem}`;
     plan[k] = 'E';

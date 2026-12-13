@@ -18,6 +18,8 @@ window.APP = (() => {
 
   // ---------------------------------------------------------------- arranque
   A.arrancar = async () => {
+    // v271 · en la nube nunca se abre el modo demostración por un archivo de configuración vacío o dañado en la copia guardada
+    if (location.protocol === 'https:' && !/localhost|127\.0\.0\.1/.test(location.hostname) && (!window.IBCOL_CONFIG?.SUPABASE_URL || !window.CAT || !window.FMT)) { window.IBCOL_REPARAR?.('configuración o catálogos vacíos'); return; }
     aplicarTema();
     try {
       await S.init?.();
