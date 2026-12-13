@@ -14,8 +14,23 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="css/styles.css?v=270">
-<script>window.IBCOL_VERSION = "270";</script>
+<link rel="stylesheet" href="css/styles.css?v=271">
+<script>window.IBCOL_VERSION = "271";</script>
+<script>
+  // v271 · si algún archivo del gestor llegó vacío o incompleto (copia guardada dañada durante una actualización),
+  // se borra la copia guardada y se vuelve a cargar desde la nube. Nunca se abre el modo demostración en la nube.
+  window.IBCOL_REPARAR = function (motivo) {
+    try { console.warn('Reparando la copia guardada del gestor:', motivo); } catch (e) {}
+    var k = 'ibcol_reparado_' + window.IBCOL_VERSION, ya = false; try { ya = !!sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); } catch (e) {}
+    var root = document.getElementById('root');
+    if (root) root.innerHTML = ya ? '<div class="loading">No se pudo cargar el gestor completo. Revise la conexión a internet y pulse F5 (o Ctrl + Shift + R).</div>' : '<div class="loading">Actualizando el gestor biomédico…</div>';
+    if (ya) return;
+    var t = [];
+    if (navigator.serviceWorker) t.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+    if (window.caches) t.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (x) { return caches.delete(x); })); }));
+    Promise.all(t).finally(function () { location.replace(location.pathname + '?r=' + Date.now() + location.hash); });
+  };
+</script>
 </head>
 <body>
 <div id="root"><div class="loading">Cargando gestor biomédico…</div></div>
@@ -31,54 +46,56 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
 <!-- Aplicación -->
-<script src="js/config.js?v=270"></script>
-<script src="js/logo.js?v=270"></script>
-<script src="js/catalogos.js?v=270"></script>
-<script src="js/demo-seed.js?v=270"></script>
-<script src="js/store.js?v=270"></script>
-<script src="js/pdf.js?v=270"></script>
-<script src="js/formatos.js?v=270"></script>
-<script src="js/ui.js?v=270"></script>
-<script src="js/app.js?v=270"></script>
-<script src="js/ecri.js?v=270"></script>
-<script src="js/ia.js?v=270"></script>
-<script src="js/inventario.js?v=270"></script>
-<script src="js/revision.js?v=270"></script>
-<script src="js/consecutivos.js?v=270"></script>
-<script src="js/dictado.js?v=270"></script>
-<script src="js/modulos.js?v=270"></script>
-<script src="js/cotizaciones.js?v=270"></script>
-<script src="js/almacenamiento.js?v=270"></script>
-<script src="js/editables.js?v=270"></script>
-<script src="js/google.js?v=270"></script>
-<script src="js/comites.js?v=270"></script>
-<script src="js/rondas.js?v=270"></script>
-<script src="js/protkb.js?v=270"></script>
-<script src="js/tvpdf.js?v=270"></script>
-<script src="js/tecnovigilancia.js?v=270"></script>
-<script src="js/tvcarga.js?v=270"></script>
-<script src="js/temperatura.js?v=270"></script>
-<script src="js/protplantillas.js?v=270"></script>
-<script src="js/protocolos.js?v=270"></script>
-<script src="js/capeqkb.js?v=270"></script>
-<script src="js/pptbase.js?v=270"></script>
-<script src="js/pptx.js?v=270"></script>
-<script src="js/ilustraciones.js?v=270"></script>
-<script src="js/virtual.js?v=270"></script>
-<script src="js/capequipos.js?v=270"></script>
-<script src="js/verifmetro.js?v=270"></script>
-<script src="js/limpieza.js?v=270"></script>
-<script src="js/glucometro.js?v=270"></script>
-<script src="js/esterilizacion.js?v=270"></script>
-<script src="js/qr.js?v=270"></script>
-<script src="js/cronometro.js?v=270"></script>
-<script src="js/cronocarga.js?v=270"></script>
-<script src="js/reportes.js?v=270"></script>
-<script src="js/exportar.js?v=270"></script>
-<script src="js/politicas.js?v=270"></script>
-<script src="js/calidad.js?v=270"></script>
-<script src="js/enviar.js?v=270"></script>
+<script src="js/config.js?v=271"></script>
+<script src="js/logo.js?v=271"></script>
+<script src="js/catalogos.js?v=271"></script>
+<script src="js/demo-seed.js?v=271"></script>
+<script src="js/store.js?v=271"></script>
+<script src="js/pdf.js?v=271"></script>
+<script src="js/formatos.js?v=271"></script>
+<script src="js/ui.js?v=271"></script>
+<script src="js/app.js?v=271"></script>
+<script src="js/ecri.js?v=271"></script>
+<script src="js/ia.js?v=271"></script>
+<script src="js/inventario.js?v=271"></script>
+<script src="js/revision.js?v=271"></script>
+<script src="js/consecutivos.js?v=271"></script>
+<script src="js/dictado.js?v=271"></script>
+<script src="js/modulos.js?v=271"></script>
+<script src="js/cotizaciones.js?v=271"></script>
+<script src="js/almacenamiento.js?v=271"></script>
+<script src="js/editables.js?v=271"></script>
+<script src="js/google.js?v=271"></script>
+<script src="js/comites.js?v=271"></script>
+<script src="js/rondas.js?v=271"></script>
+<script src="js/protkb.js?v=271"></script>
+<script src="js/tvpdf.js?v=271"></script>
+<script src="js/tecnovigilancia.js?v=271"></script>
+<script src="js/tvcarga.js?v=271"></script>
+<script src="js/temperatura.js?v=271"></script>
+<script src="js/protplantillas.js?v=271"></script>
+<script src="js/protocolos.js?v=271"></script>
+<script src="js/capeqkb.js?v=271"></script>
+<script src="js/pptbase.js?v=271"></script>
+<script src="js/pptx.js?v=271"></script>
+<script src="js/ilustraciones.js?v=271"></script>
+<script src="js/virtual.js?v=271"></script>
+<script src="js/capequipos.js?v=271"></script>
+<script src="js/verifmetro.js?v=271"></script>
+<script src="js/limpieza.js?v=271"></script>
+<script src="js/glucometro.js?v=271"></script>
+<script src="js/esterilizacion.js?v=271"></script>
+<script src="js/qr.js?v=271"></script>
+<script src="js/cronometro.js?v=271"></script>
+<script src="js/cronocarga.js?v=271"></script>
+<script src="js/reportes.js?v=271"></script>
+<script src="js/exportar.js?v=271"></script>
+<script src="js/politicas.js?v=271"></script>
+<script src="js/calidad.js?v=271"></script>
+<script src="js/enviar.js?v=271"></script>
 <script>
+  // v271 · si el gestor no arrancó porque falta un archivo, se repara la copia guardada
+  if (location.protocol === 'https:' && !(window.APP && window.APP.arrancar && window.CAT && window.FMT && window.IBCOL_CONFIG && window.IBCOL_CONFIG.SUPABASE_URL)) window.IBCOL_REPARAR && window.IBCOL_REPARAR('faltan archivos del gestor');
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
   }
