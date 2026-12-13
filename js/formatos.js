@@ -127,7 +127,7 @@ window.FMT = (() => {
         const pg = pags[c.p];
         if (c.img) { if (typeof v === 'string' && v.startsWith('data:')) await imagen(out, pg, c, v); else if (typeof v === 'string') escribir(pg, c, v, fN, fB); continue; }
         if (v === '✓') { chulo(pg, c); continue; }
-        if (typeof v === 'object' && v.fill) { const m = 0.6; pg.drawRectangle({ x: c.x + m, y: c.y + m, width: c.w - 2 * m, height: c.h - 2 * m, color: hex(COLORES[v.fill] || v.fill) }); if (v.fill === 'G' || v.fill === 'C') { const sz = Math.max(3, Math.min(c.h * 0.7, 6)); try { pg.drawText(v.fill, { x: c.x + c.w / 2 - fB.widthOfTextAtSize(v.fill, sz) / 2, y: c.y + (c.h - sz * 0.7) / 2, size: sz, font: fB }); } catch {} } continue; }
+        if (typeof v === 'object' && v.fill) { const m = 0.6; pg.drawRectangle({ x: c.x + m, y: c.y + m, width: c.w - 2 * m, height: c.h - 2 * m, color: hex(COLORES[v.fill] || v.fill) }); if (/^[PENGC]$/.test(v.fill)) { const sz = Math.max(3, Math.min(c.h * 0.7, 6)); try { pg.drawText(v.fill, { x: c.x + c.w / 2 - fB.widthOfTextAtSize(v.fill, sz) / 2, y: c.y + (c.h - sz * 0.7) / 2, size: sz, font: fB }); } catch {} } continue; }
         escribir(pg, c, v, fN, fB);
       }
       // Filas sin datos: se dejan en blanco (sin cuadrícula) en la última hoja de los formatos con tabla
@@ -359,6 +359,19 @@ window.FMT = (() => {
       fecha_act: `FECHA ACTUALIZACIÓN: ${fD(UI.hoy())}`, estrategia: fmt.estrategia || (tipo === 'metrologia' ? 'CALIBRACIÓN' : tipo === 'capacitacion' ? 'CAPACITACIÓN' : 'PREVENTIVO'),
       anio1: cruza ? rango(y1) : `AÑO ${anio}`, anio2: cruza ? rango(y2) : `AÑO ${anio}`,
       fmt_codigo: fmt.codigo ? `CÓDIGO ${fmt.codigo}` : undefined, fmt_version: fmt.version ? `VERSIÓN  ${fmt.version}` : undefined, fmt_fecha: fmt.fecha ? fUS(fmt.fecha) : undefined, __extra: extra };
+    // v270 · glosario (convenciones) en un cuadro pequeño en la parte de abajo de cada hoja, a la izquierda del pie de IBCOL
+    {
+      const gl = [['P', 'Programado'], ['E', 'Ejecutado'], ['N', 'No ejecutado'], ['G', 'Garantía'], ['C', 'Comodato']];
+      const gx = 40, gy = 9, iw = 54, gw = iw * gl.length + 6, th = 10, ih = 12, gh = th + ih + 3, L = 0.6;
+      extra.push({ x: gx, y: gy, w: gw, h: gh, bg: '000000' }, { x: gx + L, y: gy + L, w: gw - 2 * L, h: gh - 2 * L, bg: 'FFFFFF' });
+      extra.push({ x: gx + L, y: gy + gh - th - L, w: gw - 2 * L, h: th, bg: 'D9D9D9', texto: 'GLOSARIO / CONVENCIONES', size: 6.2, color: '0070C0' });
+      extra.push({ x: gx, y: gy + gh - th - L - 0.5, w: gw, h: 0.5, bg: '000000' });
+      gl.forEach(([k, t], i) => {
+        const x = gx + 4 + i * iw, y = gy + 3;
+        extra.push({ x, y, w: 10, h: 9, bg: COLORES[k], texto: k, size: 6.2, color: '000000' });
+        extra.push({ x: x + 12, y, w: iw - 14, h: 9, texto: t, size: 6, bold: false, align: 'left', color: '000000' });
+      });
+    }
     const hojas = partes(filas, cap).map((grupo, h) => {
       const v = { ...base, __nFilas: grupo.length };
       grupo.forEach((r, i) => {

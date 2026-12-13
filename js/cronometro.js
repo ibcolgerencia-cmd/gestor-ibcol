@@ -65,7 +65,7 @@
     const body = filas.map((r) => {
       const e = eqd(r.equipo_id); const tip = (e.hv?.met_tipo || 'CAL').toUpperCase();
       const fila = [U(servDe(e)), U(e.nombre || r.tema || ''), U(NR(e.marca)), U(NR(e.modelo)), U(NR(e.serie)), U(NR(e.activo_fijo)), U(e.hv?.met_proveedor || fmt.proveedor || ''), tip.includes('CAL') ? 'X' : '', tip.includes('VAL') ? 'X' : ''];
-      meses.forEach((v) => { const k = marca(r.cr[v.y]?.plan, v.m); fila.push(k.g || (k.cp ? (k.n ? 'N' : 'X') : ''), k.ce ? 'X' : ''); });
+      meses.forEach((v) => { const k = marca(r.cr[v.y]?.plan, v.m); fila.push(k.g || (k.cp ? (k.n ? 'N' : 'P') : ''), k.ce ? 'E' : ''); });
       return fila;
     });
     const cw = [22, 24, 18, 17, 17, 14, 18, 5.5, 5.5]; const fijo = cw.reduce((a, b) => a + b, 0); const wm = (ancho - fijo) / 24;
@@ -84,8 +84,8 @@
         if (c.section === 'head' && c.row.index === 1) { c.cell.styles.fillColor = GR2; c.cell.styles.fontSize = 5; if (c.column.index >= 9) c.cell.styles.textColor = N; }
         if (c.section === 'body' && c.column.index >= 9) {
           const v = String(c.cell.raw || ''); const ce = (c.column.index - 9) % 2 === 1;
-          if (v === 'X' && !ce) c.cell.styles.fillColor = [255, 214, 102];
-          if (v === 'X' && ce) c.cell.styles.fillColor = [95, 190, 120];
+          if (v === 'P' || (v === 'X' && !ce)) c.cell.styles.fillColor = [255, 214, 102];
+          if (v === 'E' || (v === 'X' && ce)) c.cell.styles.fillColor = [95, 190, 120];
           if (v === 'N') c.cell.styles.fillColor = [235, 110, 100];
           if (v === 'G') c.cell.styles.fillColor = [185, 163, 227];
           if (v === 'C') c.cell.styles.fillColor = [124, 196, 232];
@@ -93,18 +93,21 @@
       },
       didDrawPage: () => { if (doc.getCurrentPageInfo().pageNumber > 1) encabezado(); } });
     // ---- convenciones y elaborado por (filas 28-34)
-    let y = doc.lastAutoTable.finalY + 1; if (y + 34 > H - 8) { doc.addPage(); y = encabezado(); }
+    let y = doc.lastAutoTable.finalY + 1; if (y + 50 > H - 8) { doc.addPage(); y = encabezado(); }
     const wConv = 62, xE = M + wConv + 2, wE = ancho - wConv - 2, rh = 4.6;
     celda(M, y, wConv, rh, 'CONVENCIONES', { bold: true, fs: 8, color: AZ });
-    [['CP', 'CALIBRACIÓN PROGRAMADA'], ['CE', 'CALIBRACIÓN EJECUTADA'], ['CAL', 'CALIBRACIÓN'], ['VAL', 'VALIDACIÓN'], ['NR', 'NO REGISTRA'], ['NA', 'NO APLICA']].forEach(([a, b], i) => {
-      celda(M, y + rh * (i + 1), 12, rh, a, { bold: true, fs: 6.5, color: CY }); celda(M + 12, y + rh * (i + 1), wConv - 12, rh, b, { fs: 6.2, left: true });
+    const CONV = [['CP', 'CALIBRACIÓN PROGRAMADA'], ['CE', 'CALIBRACIÓN EJECUTADA'], ['P', 'PROGRAMADO'], ['E', 'EJECUTADO'], ['N', 'NO EJECUTADO'], ['G', 'GARANTÍA'], ['C', 'COMODATO'], ['CAL', 'CALIBRACIÓN'], ['VAL', 'VALIDACIÓN'], ['NR', 'NO REGISTRA'], ['NA', 'NO APLICA']];
+    const COLC = { P: [255, 214, 102], E: [95, 190, 120], N: [235, 110, 100], G: [185, 163, 227], C: [124, 196, 232] };
+    CONV.forEach(([a, b], i) => {
+      if (COLC[a]) { doc.setFillColor(...COLC[a]); doc.rect(M, y + rh * (i + 1), 12, rh, 'F'); }
+      celda(M, y + rh * (i + 1), 12, rh, a, { bold: true, fs: 6.5, color: COLC[a] ? N : CY }); celda(M + 12, y + rh * (i + 1), wConv - 12, rh, b, { fs: 6.2, left: true });
     });
     celda(xE, y, wE, rh, 'ELABORADO POR:', { bold: true, fs: 8 });
     const wN = wE * 0.6, wF = wE - wN;
     celda(xE, y + rh, wN, rh, 'NOMBRES LEGIBLE', { bold: true, fs: 7.5 }); celda(xE + wN, y + rh, wF, rh, 'FIRMA Y SELLO', { bold: true, fs: 7.5 });
-    doc.rect(xE, y + rh * 2, wN, rh * 5); doc.rect(xE + wN, y + rh * 2, wF, rh * 5);
-    celda(xE, y + rh * 3.4, wN, rh, emp.responsable || '', { fs: 8, sinBorde: true }); celda(xE, y + rh * 4.4, wN, rh, U(emp.cargo || 'INGENIERO BIOMÉDICO'), { bold: true, fs: 7.5, sinBorde: true });
-    img(firma, xE + wN + 3, y + rh * 2 + 1, wF - 6, rh * 5 - 2);
+    doc.rect(xE, y + rh * 2, wN, rh * 10); doc.rect(xE + wN, y + rh * 2, wF, rh * 10);
+    celda(xE, y + rh * 5.9, wN, rh, emp.responsable || '', { fs: 8, sinBorde: true }); celda(xE, y + rh * 6.9, wN, rh, U(emp.cargo || 'INGENIERO BIOMÉDICO'), { bold: true, fs: 7.5, sinBorde: true });
+    img(firma, xE + wN + 3, y + rh * 3.5 + 1, wF - 6, rh * 7 - 2);
     const n = doc.getNumberOfPages();
     for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(70); doc.text(`${emp.nombre || 'IBCOL Ingeniería Biomédica de Colombia'}${emp.telefono ? ': ' + emp.telefono : ''}${emp.email ? ' · E-MAIL: ' + emp.email : ''}${emp.direccion ? ' · ' + emp.direccion : ''}`, W / 2, H - 4, { align: 'center' }); doc.text(`Página ${i} de ${n}`, W - M, H - 4, { align: 'right' }); doc.setTextColor(...N); }
     return doc.output('blob');
