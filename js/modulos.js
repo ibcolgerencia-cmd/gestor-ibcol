@@ -94,6 +94,38 @@
     b.onclick = async () => { const d = await UI.pedirFirma({ titulo: opts.titulos?.[i] || 'Firma', actual: opts.actual?.[i] }); if (d) { set(i, d); b.previousElementSibling.innerHTML = `<img src="${d}" alt="Firma">`; } };
   });
 
+  // v272 · guardar en una carpeta de la entidad el PDF de lo que se está viendo (cada actualización como archivo aparte con su fecha)
+  A.guardarPdfEnCarpeta = async ({ ent, carpeta, carpetaTxt, sede = null, sugeridas = [], nombre: nom0, generar, descripcion = '' }) => {
+    const docsC = (await S.list('documentos', { entidad_id: ent.id, carpeta })).filter((d) => !d.equipo_id);
+    const pref = sede ? sede + '/' : '';
+    const subsExist = [...new Set(docsC.map((d) => d.subcarpeta || '').filter((x) => x && (!sede || x === sede || x.startsWith(pref))).map((x) => (sede ? x.slice(pref.length) : x)).filter(Boolean))];
+    const opciones = [...new Set(['', ...sugeridas, ...subsExist])];
+    const hoy = UI.hoy();
+    modal({ titulo: `Guardar el PDF en ${carpetaTxt}`, size: 'sm',
+      cuerpo: `<form class="form" onsubmit="return false"><p class="muted" style="font-size:.86rem">${descripcion}Se guarda en <b>${h(carpetaTxt)}${sede ? ' › ' + h(sede) : ''}</b>. Cada actualización queda como un archivo aparte con su fecha, así se conserva el historial.</p><div class="fields">
+        <div class="field full"><label for="f_gpsub">Subcarpeta</label><select id="f_gpsub" name="sub">${opciones.map((o, i) => `<option value="${h(o)}" ${i === (sugeridas.length ? 1 : 0) ? 'selected' : ''}>${o ? h(o.replace(/\//g, ' › ')) : '(sin subcarpeta)'}</option>`).join('')}<option value="__nueva">+ Subcarpeta nueva…</option></select></div>
+        <div class="field full" data-gpnueva hidden><label for="f_gpnv">Nombre de la subcarpeta nueva (con / se crea dentro de otra, ej. INVENTARIOS 2026/ACTUALIZACIONES)</label><input id="f_gpnv" name="nueva"></div>
+        <div class="field full"><label for="f_gpnom">Nombre del archivo</label><input id="f_gpnom" name="nombre" value="${h(nom0)}" maxlength="180"></div>
+        <label class="checks full radio-line"><input type="checkbox" name="reemplazar" data-single> Si ya hay un archivo con el mismo nombre en esa subcarpeta, reemplazarlo (la versión anterior queda en su historial)</label></div></form>`,
+      alAbrir: (m) => { const sl = m.body.querySelector('[name=sub]'), nv = m.body.querySelector('[data-gpnueva]'); sl.onchange = () => { nv.hidden = sl.value !== '__nueva'; }; },
+      acciones: [{ t: 'Cancelar' }, { t: 'Guardar PDF', cls: 'pri', fn: async (m) => {
+        const v = leer(m.body); const subR = v.sub === '__nueva' ? (v.nueva || '').trim().toUpperCase().replace(/\s*\/\s*/g, '/').replace(/^\/|\/$/g, '') : v.sub;
+        if (v.sub === '__nueva' && !subR) { toast('Escriba el nombre de la subcarpeta', true); return false; }
+        const sub = [sede, subR].filter(Boolean).join('/') || null;
+        const nombre = `${(v.nombre || nom0).trim().replace(/\.pdf$/i, '')}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
+        toast('Generando el PDF…');
+        const blob = await generar();
+        const ruta = `${ent.id}/general/${carpeta}/${Date.now()}-${nombre.normalize('NFD').replace(/[^\w.-]+/g, '_')}`;
+        await S.upload(ruta, blob);
+        const datos = { archivo: ruta, mime: 'application/pdf', tamano: blob.size, fecha_documento: hoy };
+        const prev = v.reemplazar ? docsC.find((d) => (d.subcarpeta || null) === sub && d.nombre === nombre) : null;
+        if (prev) await S.update('documentos', prev.id, { ...datos, versiones: [...(prev.versiones || []), { archivo: prev.archivo, fecha: prev.updated_at || prev.created_at }] });
+        else await S.insert('documentos', { entidad_id: ent.id, equipo_id: null, carpeta, subcarpeta: sub, nombre, visible_cliente: true, ...datos });
+        S.log('CREAR', 'documentos', ent.id, `PDF ${nombre} guardado en ${carpetaTxt}${sub ? ' › ' + sub : ''}`);
+        toast(`PDF guardado en ${carpetaTxt}${sub ? ' › ' + sub.replace(/\//g, ' › ') : ''}`);
+      } }] });
+  };
+
   // =================================================================== GENERADORES DE CARPETA
   // ------------------------------------------------------------ Inventario
   A.G.inventario = async (el, { ent, sede: sedeCtx = null }) => {
@@ -151,7 +183,7 @@
     };
     el.innerHTML = `<section class="panel"><header><div><h2>Equipos registrados por servicio</h2><span class="muted" style="font-size:.85rem">Se crean al cargar el inventario. Cada equipo queda dentro de su servicio en “3. Información del equipo”.</span></div><div class="actions">
         ${esProp() ? `<button class="btn pri" data-act="cargarInv">${I.subir} Cargar inventario (PDF o Excel)</button>` : ''}
-        <button class="btn" data-act="invPDF">${I.pdf} PDF (FMB-001)</button>${esProp() ? `<button class="btn" data-act="invXLS">${I.excel} Excel</button>` : ''}${esProp() ? `<button class="btn" data-act="nuevoEq">${I.mas} Equipo</button>` : ''}</div></header>
+        <button class="btn" data-act="invPDF">${I.pdf} PDF (FMB-001)</button>${esProp() ? `<button class="btn" data-act="invGuardar" title="Guarda el PDF del inventario que se está viendo en la carpeta 1. Inventarios, en la subcarpeta que usted elija">${I.subir} Guardar PDF en la carpeta</button>` : ''}${esProp() ? `<button class="btn" data-act="invXLS">${I.excel} Excel</button>` : ''}${esProp() ? `<button class="btn" data-act="nuevoEq">${I.mas} Equipo</button>` : ''}</div></header>
       <div class="tbl-tools">${sedesL.length > 1 ? `<div class="field" style="min-width:170px"><select aria-label="Filtrar por sede" data-sedef><option value="">Todas las sedes</option>${sedesL.map((x) => `<option value="${h(x)}" ${sedeF === x ? 'selected' : ''}>${h(x)}</option>`).join('')}</select></div>` : ''}<div class="field" style="min-width:180px"><select aria-label="Filtrar por consultorio" data-filtro><option value="">Todos los consultorios</option>${cons.map((c) => `<option value="${c.id}">${h(c.nombre)}${sedesL.length > 1 ? ' · ' + h(sedeC(c)) : ''}</option>`).join('')}</select></div>
         <input type="search" data-q placeholder="Buscar código, equipo, marca, serie…" aria-label="Buscar en el inventario">
         <span class="muted" data-cuenta></span>
@@ -315,6 +347,14 @@
         S.log('CONSULTA', 'equipos', ent.id, 'Inventario PDF');
         UI.verPDF({ titulo: `Inventario${sedeF ? ' · ' + sedeF : ''}`, blob, nombre: `Inventario_${ent.razon_social}${sedeF ? '_' + sedeF : ''}.pdf` });
       },
+      invGuardar: () => {
+        const consF = cons.find((c) => c.id === filtro);
+        const fTxt = UI.hoy().split('-').reverse().join('-');
+        A.guardarPdfEnCarpeta({ ent, carpeta: 'inventarios', carpetaTxt: '1. Inventarios', sede: sedeCtx || null,
+          nombre: `Inventario ${ent.razon_social}${sedeF ? ' ' + sedeF : ''}${consF ? ' ' + consF.nombre : ''} - actualizado ${fTxt}`.replace(/\s+/g, ' '),
+          descripcion: `Se guarda el PDF (FMB-001) de los ${visibles().length} equipos que se están viendo. `,
+          generar: () => FMT.inventario({ ent, equipos: visibles(), consultorios: cons, fmt: st.fmt.inventario, cons: consF || (sedeF ? { sede: sedeF } : undefined) }) });
+      },
       invXLS: () => {
         if (!esProp()) return;
         const lista = visibles(); const V = FMT.val;
@@ -437,7 +477,7 @@
       }).join('')}`;
       el.innerHTML = `<section class="panel"><header><h2>${titulo}</h2><div class="actions">
           <button class="btn sm" data-act="anio" data-d="-1" aria-label="Periodo anterior">‹</button><b class="num" style="align-self:center">${periodoTxt}</b><button class="btn sm" data-act="anio" data-d="1" aria-label="Periodo siguiente">›</button>
-          <button class="btn" data-act="cronoPDF">${I.pdf} PDF${grupo ? ' ' + h(grupo.nombre) : F.mes || F.q || F.serv ? ' (filtrado)' : ''}</button>${esProp() && grupo ? `<button class="btn" data-act="cronoGuardar" title="Guarda el PDF en la subcarpeta “${h(grupo.nombre)}”">${I.subir} Guardar en su subcarpeta</button>` : ''}
+          <button class="btn" data-act="cronoPDF">${I.pdf} PDF${grupo ? ' ' + h(grupo.nombre) : F.mes || F.q || F.serv ? ' (filtrado)' : ''}</button>${esProp() ? `<button class="btn" data-act="cronoGuardar" title="Guarda el PDF de lo que se está viendo en la carpeta 2. Cronogramas, en la subcarpeta que usted elija">${I.subir} Guardar PDF en la carpeta</button>` : ''}
           ${esProp() ? `${tipo === 'metrologia' ? `<button class="btn" data-act="metroDatos" title="Proveedor y tipo (calibración / validación) de cada equipo para el formato FMB-003">Proveedor / CAL-VAL</button>` : ''}${tipo === 'metrologia' ? `<button class="btn" data-act="verifMetro" title="Formato de verificación metrológica FT-VMEB-029 (lista de chequeo del certificado de calibración), en blanco o con los equipos de este cronograma">${I.pdf} Verificación FT-VMEB-029</button>` : ''}${tipo === 'metrologia' ? `<button class="btn" data-act="copiarMto" title="Programar la metrología en los mismos meses del cronograma de mantenimiento">⇆ Igual al de mantenimiento</button>` : ''}${cap ? '' : `<button class="btn" data-act="generar">${I.cal} Generar desde periodicidad</button>`}<button class="btn pri" data-act="agregar">${I.mas} ${cap ? 'Capacitación' : 'Equipo'}</button>` : ''}</div></header>
         <div class="crono-tabs" role="tablist" aria-label="Periodo">
           <button role="tab" class="ctab ${!dosAnios ? 'on' : ''}" data-act="periodo" data-v="1">Año ${anio} (ene – dic)</button>
@@ -643,19 +683,39 @@
         grupoEqAgregar: () => equiposGrupo('agregar'),
         grupoEqPasar: () => equiposGrupo('pasar'),
         grupoEdit: () => A.formGrupoCrono(ent, grupo, { cons, sedeCtx, tipo, alGuardar: (g) => { F.grupo = g?.id || ''; pintar(); } }),
+        // v272 · guardar el PDF de cada actualización del cronograma en la carpeta que se elija (con fecha, sin borrar los anteriores)
         cronoGuardar: async () => {
           const subTipo = CAT.SUBS_CRONO[{ mantenimiento: 0, metrologia: 1, capacitacion: 2 }[tipo]];
-          const sub = [sedeCtx, subTipo, grupo.nombre].filter(Boolean).join('/');
-          const nombre = `${titulo} ${grupo.nombre} ${periodoTxt}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
-          const blob = tipo === 'metrologia' ? await A.pdfCronoMetro({ ent, filas: visibles, ventana, equipos: eqs, consultorios: cons, cons: consSel, fmt: st.fmt.cronograma_metro || {} }) : await FMT.cronograma({ ent, tipo, anio, filas: visibles, ventana, equipos: eqs, fmt: st.fmt.cronograma, titulo, consultorios: cons, cons: consSel });
-          const ruta = `${ent.id}/general/cronogramas/${Date.now()}-${nombre.normalize('NFD').replace(/[^\w.-]+/g, '_')}`;
-          await S.upload(ruta, blob);
-          const prev = (await S.list('documentos', { entidad_id: ent.id, carpeta: 'cronogramas' })).find((d) => !d.equipo_id && d.subcarpeta === sub && d.nombre === nombre);
-          const datos = { archivo: ruta, mime: 'application/pdf', tamano: blob.size, fecha_documento: UI.hoy() };
-          if (prev) await S.update('documentos', prev.id, { ...datos, versiones: [...(prev.versiones || []), { archivo: prev.archivo, fecha: prev.updated_at || prev.created_at }] });
-          else await S.insert('documentos', { entidad_id: ent.id, equipo_id: null, carpeta: 'cronogramas', subcarpeta: sub, nombre, visible_cliente: true, ...datos });
-          S.log('EDITAR', 'documentos', ent.id, `PDF ${nombre} guardado en ${sub}`);
-          toast(`PDF guardado en ${sub.replace(/\//g, ' › ')}`); A.recargar();
+          const docsC = (await S.list('documentos', { entidad_id: ent.id, carpeta: 'cronogramas' })).filter((d) => !d.equipo_id);
+          const pref = sedeCtx ? sedeCtx + '/' : '';
+          const subsExist = [...new Set(docsC.map((d) => d.subcarpeta || '').filter((x) => x && (!sedeCtx || x === sedeCtx || x.startsWith(pref))).map((x) => (sedeCtx ? x.slice(pref.length) : x)).filter(Boolean))];
+          const sugerida = [subTipo, grupo?.nombre].filter(Boolean).join('/');
+          const opciones = [...new Set([sugerida, subTipo, ...CAT.SUBS_CRONO, ...subsExist])].sort((a, b) => (a === sugerida ? -1 : b === sugerida ? 1 : a.localeCompare(b, 'es', { numeric: true })));
+          const hoy = UI.hoy(), fTxt = hoy.split('-').reverse().join('-');
+          const nom0 = `${titulo}${grupo ? ' ' + grupo.nombre : ''}${consSel?.nombre || consSel?.sede ? ' ' + (consSel.nombre || consSel.sede) : ''} ${periodoTxt}${F.mes ? ' ' + mesTxt : ''} - actualizado ${fTxt}`.replace(/\s+/g, ' ').trim();
+          modal({ titulo: 'Guardar el cronograma en la carpeta', size: 'sm',
+            cuerpo: `<form class="form" onsubmit="return false"><p class="muted" style="font-size:.86rem">Se guarda el PDF de lo que se está viendo ahora (${h(periodoTxt)}${consSel ? ' · ' + h(consSel.nombre || consSel.sede) : ''}) en <b>2. Cronogramas${sedeCtx ? ' › ' + h(sedeCtx) : ''}</b>. Cada actualización queda como un archivo aparte con su fecha, así se conserva el historial.</p><div class="fields">
+              <div class="field full"><label for="f_cgsub">Subcarpeta</label><select id="f_cgsub" name="sub">${opciones.map((o) => `<option value="${h(o)}">${h(o.replace(/\//g, ' › '))}</option>`).join('')}<option value="__nueva">+ Subcarpeta nueva…</option></select></div>
+              <div class="field full" data-cgnueva hidden><label for="f_cgnv">Nombre de la subcarpeta nueva (puede usar / para crearla dentro de otra, ej. MANTENIMIENTOS PREVENTIVOS/2027)</label><input id="f_cgnv" name="nueva" placeholder="ej. MANTENIMIENTOS PREVENTIVOS/ACTUALIZACIONES"></div>
+              <div class="field full"><label for="f_cgnom">Nombre del archivo</label><input id="f_cgnom" name="nombre" value="${h(nom0)}" maxlength="180"></div>
+              <label class="checks full radio-line"><input type="checkbox" name="reemplazar" data-single> Si ya hay un archivo con el mismo nombre en esa subcarpeta, reemplazarlo (la versión anterior queda en su historial)</label></div></form>`,
+            alAbrir: (m) => { const sl = m.body.querySelector('[name=sub]'), nv = m.body.querySelector('[data-cgnueva]'); sl.onchange = () => { nv.hidden = sl.value !== '__nueva'; }; },
+            acciones: [{ t: 'Cancelar' }, { t: 'Guardar PDF', cls: 'pri', fn: async (m) => {
+              const v = leer(m.body); let subR = v.sub === '__nueva' ? (v.nueva || '').trim().toUpperCase().replace(/\s*\/\s*/g, '/').replace(/^\/|\/$/g, '') : v.sub;
+              if (!subR) { toast('Escriba el nombre de la subcarpeta', true); return false; }
+              const sub = [sedeCtx, subR].filter(Boolean).join('/');
+              const nombre = `${(v.nombre || nom0).trim().replace(/\.pdf$/i, '')}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
+              toast('Generando el PDF…');
+              const blob = tipo === 'metrologia' ? await A.pdfCronoMetro({ ent, filas: visibles, ventana, equipos: eqs, consultorios: cons, cons: consSel, fmt: st.fmt.cronograma_metro || {} }) : await FMT.cronograma({ ent, tipo, anio, filas: visibles, ventana, equipos: eqs, fmt: st.fmt.cronograma, titulo, consultorios: cons, cons: consSel });
+              const ruta = `${ent.id}/general/cronogramas/${Date.now()}-${nombre.normalize('NFD').replace(/[^\w.-]+/g, '_')}`;
+              await S.upload(ruta, blob);
+              const datos = { archivo: ruta, mime: 'application/pdf', tamano: blob.size, fecha_documento: hoy };
+              const prev = v.reemplazar ? docsC.find((d) => d.subcarpeta === sub && d.nombre === nombre) : null;
+              if (prev) await S.update('documentos', prev.id, { ...datos, versiones: [...(prev.versiones || []), { archivo: prev.archivo, fecha: prev.updated_at || prev.created_at }] });
+              else await S.insert('documentos', { entidad_id: ent.id, equipo_id: null, carpeta: 'cronogramas', subcarpeta: sub, nombre, visible_cliente: true, ...datos });
+              S.log('CREAR', 'documentos', ent.id, `PDF ${nombre} guardado en 2. Cronogramas › ${sub}`);
+              toast(`PDF guardado en 2. Cronogramas › ${sub.replace(/\//g, ' › ')}`);
+            } }] });
         },
         cronoPDF: async () => {
           const etiqueta = `${titulo} ${periodoTxt}${F.mes ? ' · ' + mesTxt : ''}${consSel ? ' · ' + (consSel.nombre || consSel.sede) : ''}`;
