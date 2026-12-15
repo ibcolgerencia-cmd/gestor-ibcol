@@ -81,11 +81,19 @@ window.Store = (() => {
     }
     // ---- Cloudflare R2 (guardián de archivos)
     const R2 = String(C.R2_URL || '').replace(/\/+$/, '');
-    const token = async () => (await sb.auth.getSession()).data.session?.access_token || '';
+    // v273 · si la sesión venció (computador suspendido, pestaña abierta mucho tiempo) se renueva antes de usar el guardián de archivos
+    const token = async (forzar = false) => {
+      let ses = (await sb.auth.getSession()).data.session;
+      if (forzar || !ses || (ses.expires_at && ses.expires_at * 1000 - Date.now() < 120000)) { try { const r = await sb.auth.refreshSession(); if (r.data?.session) ses = r.data.session; } catch {} }
+      return ses?.access_token || '';
+    };
     const enc = (p) => String(p).split('/').map(encodeURIComponent).join('/');
     // si devolver404 es true, un archivo que no está en R2 devuelve null (se busca en Supabase)
     async function r2(method, path, blob = null, devolver404 = false) {
-      const r = await fetch(`${R2}/o/${enc(path)}`, { method, cache: 'no-store', headers: { Authorization: `Bearer ${await token()}`, ...(blob ? { 'Content-Type': blob.type || 'application/octet-stream' } : {}) }, body: blob || undefined });
+      const ir = async (forzar) => fetch(`${R2}/o/${enc(path)}`, { method, cache: 'no-store', headers: { Authorization: `Bearer ${await token(forzar)}`, ...(blob ? { 'Content-Type': blob.type || 'application/octet-stream' } : {}) }, body: blob || undefined });
+      let r = await ir(false);
+      if (r.status === 401) r = await ir(true); // sesión vencida: se renueva y se intenta otra vez
+      if (r.status === 401) throw new Error('Su sesión venció. Cierre sesión y vuelva a ingresar (lo que no se guardó se debe repetir).');
       if (method === 'GET') { if (r.ok) return await r.blob(); if (r.status === 404 && devolver404) return null; }
       else if (r.ok || (method === 'DELETE' && r.status === 404)) return true;
       const j = await r.json().catch(() => ({}));
