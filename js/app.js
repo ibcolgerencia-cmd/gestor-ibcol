@@ -437,7 +437,11 @@ window.APP = (() => {
     const mesAct = new Date().getFullYear() === anio ? new Date().getMonth() + 1 : 12;
     const cumpl = (tipo) => {
       let p = 0, e = 0;
-      cronos.filter((c) => c.tipo === tipo && c.anio === anio).forEach((c) => Object.entries(c.plan || {}).forEach(([k, val]) => { if (+k.split('-')[0] <= mesAct && val) { p++; if (val === 'E') e++; } }));
+      // v275: solo cuentan P, E y N (G garantía y C comodato los atiende el proveedor, no son programación propia);
+      //       del mes en curso solo cuentan las semanas ya terminadas (o las ya ejecutadas)
+      const hoyD = new Date(), esAnioAct = hoyD.getFullYear() === anio, dia = hoyD.getDate(), finMes = new Date(anio, mesAct, 0).getDate();
+      const vence = (m, w) => m < mesAct || !esAnioAct || (m === mesAct && dia > (w >= 4 ? finMes : w * 7));
+      cronos.filter((c) => c.tipo === tipo && c.anio === anio).forEach((c) => Object.entries(c.plan || {}).forEach(([k, val]) => { const [m, w] = k.split('-').map(Number); if (m > mesAct || !['P', 'E', 'N'].includes(val)) return; if (val === 'E' || vence(m, w || 4)) { p++; if (val === 'E') e++; } }));
       return { p, e, v: p ? Math.round((e / p) * 100) : null };
     };
     const mp = cumpl('mantenimiento'), mm = cumpl('metrologia'), mc = cumpl('capacitacion');
@@ -453,7 +457,7 @@ window.APP = (() => {
     const meses = [...mesesSet].filter((m) => m <= mesAct).length;
     const pct = (x) => (x === null ? '—' : x + '%');
     return [
-      { k: 'mp', nombre: 'Cumplimiento mantenimiento preventivo', formula: 'Preventivos ejecutados / programados a la fecha × 100', valor: pct(mp.v), n: mp.v, meta: '≥ 95%', ok: mp.v === null ? null : mp.v >= 95, det: `${mp.e} de ${mp.p} programados` },
+      { k: 'mp', nombre: 'Cumplimiento mantenimiento preventivo', formula: 'Preventivos ejecutados / programados a la fecha × 100 (sin garantía ni comodato)', valor: pct(mp.v), n: mp.v, meta: '≥ 95%', ok: mp.v === null ? null : mp.v >= 95, det: `${mp.e} de ${mp.p} programados` },
       { k: 'mm', nombre: 'Cumplimiento cronograma de metrología', formula: 'Calibraciones ejecutadas / programadas a la fecha × 100', valor: pct(mm.v), n: mm.v, meta: '≥ 95%', ok: mm.v === null ? null : mm.v >= 95, det: `${mm.e} de ${mm.p} programadas` },
       { k: 'mv', nombre: 'Equipos con calibración vigente', formula: 'Equipos con certificado vigente / equipos que requieren metrología × 100', valor: reqMet.length ? pct(Math.round((metVig / reqMet.length) * 100)) : '—', n: reqMet.length ? Math.round((metVig / reqMet.length) * 100) : null, meta: '100%', ok: reqMet.length ? metVig === reqMet.length : null, det: `${metVig} de ${reqMet.length} equipos` },
       { k: 'mc', nombre: 'Cumplimiento cronograma de capacitación', formula: 'Capacitaciones realizadas / programadas a la fecha × 100', valor: pct(mc.v), n: mc.v, meta: '≥ 90%', ok: mc.v === null ? null : mc.v >= 90, det: `${mc.e} de ${mc.p} programadas` },
@@ -474,7 +478,7 @@ window.APP = (() => {
     const venc = A.vencimientos(eqs, docs.filter((d) => d.fecha_vencimiento), ents);
     const k = A.kpis({ equipos: eqs, cronos, mtos, eventos: evs, alertas: als, docs, anio });
     const mes = new Date().getMonth() + 1; let progMes = 0, ejeMes = 0;
-    cronos.filter((c) => c.tipo !== 'capacitacion').forEach((c) => Object.entries(c.plan || {}).forEach(([kk, v]) => { if (+kk.split('-')[0] === mes && v) { progMes++; if (v === 'E') ejeMes++; } }));
+    cronos.filter((c) => c.tipo !== 'capacitacion').forEach((c) => Object.entries(c.plan || {}).forEach(([kk, v]) => { if (+kk.split('-')[0] === mes && ['P', 'E', 'N'].includes(v)) { progMes++; if (v === 'E') ejeMes++; } }));
     const porEnt = ents.map((e) => {
       const kk = A.kpis({ equipos: eqs.filter((x) => x.entidad_id === e.id), cronos: cronos.filter((x) => x.entidad_id === e.id), mtos: [], eventos: [], alertas: [], anio });
       return { e, n: eqs.filter((x) => x.entidad_id === e.id).length, mp: kk[0].n };
