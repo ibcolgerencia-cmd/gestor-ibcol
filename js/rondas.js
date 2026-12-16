@@ -91,7 +91,7 @@
     <div class="actions" style="gap:4px;flex-wrap:nowrap"><button type="button" class="btn sm" data-fdib title="Firmar en pantalla o cargar la imagen de la firma">✍</button><button type="button" class="btn sm" data-fcel title="Enviar enlace por WhatsApp para que firme en su celular">📱</button><button type="button" class="icon-btn bad" data-fdel aria-label="Quitar">${I.x}</button></div></div>`;
 
   A.formRevision = async (ent, r = null, { sede = null, regs = [] } = {}) => {
-    const d = r?.datos || {}; const nuevo = !r || r._copia;
+    const d = r?.datos || {}; let nuevo = !r || r._copia;
     const sedes = A.sedesDe(await S.list('consultorios', { entidad_id: ent.id }), ent);
     let sedeSel = r?.periodo || sede || sedes[0] || '';
     const nums = regs.map((x) => parseInt(String(x.datos?.numero || '').replace(/\D/g, ''), 10)).filter((n) => !isNaN(n));
@@ -213,7 +213,11 @@
     });
     pintarExt(); pintarFotos(); await cargarSede();
 
-    const guardar = async (mm, { silencio = false } = {}) => {
+    // v276 · un acta nueva se crea una sola vez: si se guarda dos veces (📱 y luego «Guardar y ver PDF», o dos toques seguidos)
+    //        la segunda vez se actualiza la misma acta en lugar de crear otra
+    let enCurso = null;
+    const guardar = (mm, op = {}) => { if (enCurso) return enCurso; enCurso = guardar0(mm, op).finally(() => { enCurso = null; }); return enCurso; };
+    const guardar0 = async (mm, { silencio = false } = {}) => {
       leerRonda(); leerExt(); leerDesc();
       const v = leer(b);
       if (!v.numero) { toast('Escriba el número del acta', true); return false; }
@@ -234,7 +238,9 @@
       const fila = { entidad_id: ent.id, tipo: TIPO, anio: +String(v.fecha).slice(0, 4), periodo: v.sede, fecha: v.fecha, datos };
       let g = !nuevo && r?.id ? await S.update('tv_registros', r.id, fila) : await S.insert('tv_registros', fila);
       g = g || { ...r, ...fila };
+      if (nuevo && g?.id) { nuevo = false; r = { ...g }; }
       const { blob } = await A.guardarPdfRevision(ent, g);
+      if (g.datos?.documento_id) r = { ...r, datos: { ...(r.datos || {}), documento_id: g.datos.documento_id } };
       S.log(nuevo ? 'CREAR' : 'EDITAR', 'tv_registros', g.id, `Acta de revisión ${v.numero} · ${v.sede} · ${items.filter((x) => x.v).length}/${items.length} equipos verificados`);
       if (!silencio) { toast(`Acta de revisión ${v.numero} guardada en la carpeta (${v.sede})`); UI.verPDF({ titulo: `Acta de revisión ${v.numero} · ${v.sede}`, blob, nombre: nombreDoc(g) }); A.recargar(); }
       return g;
