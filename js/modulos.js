@@ -1604,6 +1604,8 @@
   // ------------------------------------------------------------ Actas
   // (A.formActa es el acta de comité FAR-013 en comites.js)
   // v238 · firma recibida desde el celular (firmas_remotas con pos.acta): se vuelve a generar el acta con la firma de quien recibe en la carpeta de cada equipo
+  // v277 · fotos de soporte de las actas de baja y entrega: van al final del PDF del acta (las actas sin fotos no cambian)
+  A.actaConFotos = async (blob, tipo, a, ent, eqs) => (a?.fotos || []).length ? FMT.anexarFotos(blob, a.fotos, `EVIDENCIA FOTOGRÁFICA · ACTA DE ${tipo === 'baja' ? 'BAJA' : 'ENTREGA'} No. ${a.numero || ''}`, [ent?.razon_social || '', (eqs || []).map((e) => `${e.nombre || ''} ${e.codigo_inv || ''}`.trim()).join(' · ').slice(0, 120)]) : blob;
   A.aplicarFirmaActa = async (x) => {
     const tipo = x.pos.acta, doc = await S.get('documentos', x.documento_id); if (!doc) return true;
     const ent = await S.get('entidades', doc.entidad_id); const docs = await S.list('documentos', { entidad_id: doc.entidad_id, carpeta: 'acta_' + tipo });
@@ -1611,7 +1613,7 @@
     const ids = a0.equipos?.length ? a0.equipos : hermanos.map((d) => d.equipo_id); const eqs = (await S.list('equipos', { entidad_id: doc.entidad_id })).filter((e) => ids.includes(e.id));
     const fm = x.firmante || {}, fecha = String(x.firmado_at || new Date().toISOString()).slice(0, 10);
     const a = { ...a0, tipo, numero: a0.numero || (doc.nombre.match(/No\.\s*([\w-]+)/i) || [])[1] || '', fecha: a0.fecha || doc.fecha_documento || fecha, recibe_nombre: fm.nombre || a0.recibe_nombre || '', recibe_cargo: fm.cargo || a0.recibe_cargo || '', recibe_cedula: fm.cedula || '', recibe_fecha: fecha, firma_recibe: x.firma, firma_recibe_via: 'celular' };
-    const blob = await FMT.acta({ tipo, a: { ...a, equipos: eqs.map((e) => ({ ...e, ...(a0.datos_eq?.[e.id] || {}) })) }, ent, firma: typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : undefined });
+    const blob = await A.actaConFotos(await FMT.acta({ tipo, a: { ...a, equipos: eqs.map((e) => ({ ...e, ...(a0.datos_eq?.[e.id] || {}) })) }, ent, firma: typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : undefined }), tipo, a, ent, eqs);
     const fi = { ...(doc.firma_info || {}), acta: { ...a, equipos: ids }, modificado: { por: st.perfil?.usuario, fecha: new Date().toISOString(), via: 'firma en celular' } };
     for (const d of hermanos) {
       const path = `${doc.entidad_id}/${d.equipo_id}/acta_${tipo}/${Date.now()}-${String(doc.nombre).replace(/[^\w.-]+/g, '_')}`; await S.upload(path, blob);
@@ -1628,6 +1630,7 @@
     const numero = doc ? (a0.numero || (doc.nombre.match(/No\.\s*([\w-]+)/i) || [])[1] || '') : (await A.CONS.siguiente('actas')) || String(new Set(docs.map((d) => d.nombre)).size + 1).padStart(4, '0');
     const idsSel = doc ? (a0.equipos?.length ? a0.equipos : hermanos.map((d) => d.equipo_id)) : eq ? [eq.id] : [];
     let fRecibe = a0.firma_recibe || null;
+    const fotosV = (a0.fotos || []).map((x) => ({ ...x })), fotosN = [];
     // datos de los equipos tal como salen en el acta (se pueden corregir solo para el acta; el inventario no cambia)
     const datosEq = { ...(a0.datos_eq || {}) };
     const CAMPOS = [['codigo_inv', 'Código'], ['nombre', 'Equipo'], ['marca', 'Marca'], ['modelo', 'Modelo'], ['serie', 'Serie']];
@@ -1641,6 +1644,8 @@
         <div class="field full"><span class="lbl">Datos de los equipos en el acta <span class="muted" style="font-weight:400">(corríjalos aquí si es necesario; solo cambian en el acta, no en el inventario)</span></span><div class="tbl-wrap" data-eqtab></div></div>
         ${tipo === 'baja' ? f.area('motivo', 'Motivo de la baja (por qué se da de baja)', a0.motivo || MOTIVO, { rows: 4 }) : ''}
         ${f.area('observaciones', 'Observaciones (opcional · se imprimen en el acta)', a0.observaciones || '', { rows: 3, ph: 'Ej.: el equipo se entrega con su cargador y manual; se retira para disposición final…' })}
+        <fieldset><legend>Fotos de soporte (opcional)</legend><p class="muted" style="font-size:.84rem;margin:0 0 6px">Fotos del equipo${tipo === 'baja' ? ' que se da de baja (estado, placa, daño)' : ' que se entrega (estado, placa, accesorios)'}. Salen al final del PDF del acta, con su descripción.</p>
+          <div class="mto-fotos" data-afotos></div><div class="actions"><label class="btn sm">${I.subir} Cargar fotos<input type="file" accept="image/*" multiple hidden data-afin></label><label class="btn sm">📷 Tomar foto<input type="file" accept="image/*" capture="environment" hidden data-afin></label></div></fieldset>
         <div class="grid2">${firmaBtn('Firma de quien recibe (dibujar en pantalla o subir la imagen)', fRecibe)}</div></form>`,
       alAbrir: (mm) => {
         firmaBind(mm.body, null, (i, dd) => { fRecibe = dd; }, { titulos: ['Firma de quien recibe'], actual: [fRecibe] });
@@ -1649,15 +1654,34 @@
           tab.innerHTML = sel.length ? `<table class="tbl"><thead><tr>${CAMPOS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${sel.map((e) => { const r = filaEq(e); return `<tr>${CAMPOS.map(([k]) => `<td><input data-ef="${e.id}|${k}" value="${h(r[k] ?? '')}" style="width:100%;min-width:90px"></td>`).join('')}</tr>`; }).join('')}</tbody></table>` : '<span class="muted">Marque los equipos del acta.</span>'; };
         tab.addEventListener('input', (ev) => { const [id, k] = (ev.target.dataset.ef || '').split('|'); if (!id) return; datosEq[id] = { ...(datosEq[id] || {}), [k]: ev.target.value }; });
         mm.body.querySelectorAll('[name=equipos]').forEach((c) => c.addEventListener('change', pintar)); pintar();
+        const fbox = mm.body.querySelector('[data-afotos]');
+        const leerDesc = () => fbox.querySelectorAll('[data-adesc]').forEach((i) => { const k = i.dataset.adesc; const o = (k[0] === 'v' ? fotosV : fotosN)[+k.slice(1)]; if (o) o.desc = i.value.trim(); });
+        const pintarF = async () => {
+          const urls = await Promise.all(fotosV.map(async (p) => { try { return URL.createObjectURL(await S.fileBlob(p.archivo)); } catch { return ''; } }));
+          const fig = (src, x, k) => `<figure><img src="${src}" alt="${h(x.desc || 'Foto de soporte')}"><button type="button" class="icon-btn bad" data-aq="${k}" aria-label="Quitar foto">${I.x}</button><input data-adesc="${k}" value="${h(x.desc || '')}" placeholder="Descripción (ej. placa, estado, daño)" aria-label="Descripción de la foto"></figure>`;
+          fbox.innerHTML = [...fotosV.map((x, i) => fig(urls[i], x, 'v' + i)), ...fotosN.map((x, i) => fig(x.dataURL, x, 'n' + i))].join('') || '<span class="muted">Sin fotos.</span>';
+          fbox.querySelectorAll('[data-aq]').forEach((b) => { b.onclick = () => { leerDesc(); const k = b.dataset.aq; (k[0] === 'v' ? fotosV : fotosN).splice(+k.slice(1), 1); pintarF(); }; });
+        };
+        mm.leerDescActa = leerDesc;
+        mm.body.querySelectorAll('[data-afin]').forEach((inp) => { inp.onchange = async () => { leerDesc(); for (const fl of inp.files) { if (!/^image\//.test(fl.type)) continue; fotosN.push({ nombre: fl.name, dataURL: await UI.reducirImagen(fl, 1400, 'image/jpeg'), desc: '' }); } inp.value = ''; pintarF(); }; });
+        pintarF();
       },
       acciones: [{ t: 'Cancelar' }, { t: doc ? 'Guardar cambios' : 'Generar y guardar', cls: 'pri', fn: async (mm) => {
         const v = leer(mm.body); const sel = eqs.filter((e) => v.equipos.includes(etq(e)));
         if (!sel.length) { toast('Seleccione al menos un equipo', true); return false; }
         const selPDF = sel.map(filaEq);
-        const datosActa = () => ({ tipo, numero: v.numero, fecha: v.fecha, servicio: v.servicio || '', recibe_nombre: v.recibe_nombre || '', recibe_cargo: v.recibe_cargo || '', motivo: v.motivo || '', observaciones: v.observaciones || '', equipos: sel.map((e) => e.id), datos_eq: Object.fromEntries(sel.filter((e) => datosEq[e.id]).map((e) => [e.id, datosEq[e.id]])), firma_recibe: fRecibe || null });
+        // fotos nuevas: se suben una vez y quedan en el acta (firma_info.acta.fotos)
+        mm.leerDescActa?.();
+        for (const [i, x] of fotosN.entries()) {
+          const fb = await (await fetch(x.dataURL)).blob(); const path = `${ent.id}/general/actas_${tipo}_fotos/${Date.now()}-foto${i + 1}.jpg`;
+          await S.upload(path, new Blob([fb], { type: 'image/jpeg' })); fotosV.push({ archivo: path, nombre: x.nombre, desc: x.desc || '' });
+        }
+        fotosN.length = 0;
+        const fotos = fotosV.map((x) => ({ archivo: x.archivo, nombre: x.nombre || '', desc: x.desc || '' }));
+        const datosActa = () => ({ tipo, numero: v.numero, fecha: v.fecha, servicio: v.servicio || '', recibe_nombre: v.recibe_nombre || '', recibe_cargo: v.recibe_cargo || '', motivo: v.motivo || '', observaciones: v.observaciones || '', equipos: sel.map((e) => e.id), datos_eq: Object.fromEntries(sel.filter((e) => datosEq[e.id]).map((e) => [e.id, datosEq[e.id]])), firma_recibe: fRecibe || null, ...(fotos.length ? { fotos } : {}) });
         if (doc) {
           v.numero = numero;
-          const blob = await FMT.acta({ tipo, a: { ...v, equipos: selPDF, firma_recibe: fRecibe }, ent, firma: typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : undefined });
+          const blob = await A.actaConFotos(await FMT.acta({ tipo, a: { ...v, equipos: selPDF, firma_recibe: fRecibe }, ent, firma: typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : undefined }), tipo, { numero, fotos }, ent, selPDF);
           const fi = { ...(doc.firma_info || {}), acta: datosActa(), modificado: { por: st.perfil?.usuario, fecha: new Date().toISOString() } };
           for (const e of sel) {
             const d = hermanos.find((x) => x.equipo_id === e.id);
@@ -1677,7 +1701,7 @@
         const numReg = await A.CONS.registrar({ serie: 'actas', numero: v.numero, sugerido: numero, entidad_id: ent.id, equipo_id: sel.length === 1 ? sel[0].id : null, fecha: v.fecha,
           observacion: `Acta de ${tipo} · ${sel.map((e) => `${e.nombre} ${e.codigo_inv}`).join(', ').slice(0, 200)}` });
         v.numero = numReg.numero;
-        const blob = await FMT.acta({ tipo, a: { ...v, equipos: selPDF, firma_recibe: fRecibe }, ent, firma: typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : undefined });
+        const blob = await A.actaConFotos(await FMT.acta({ tipo, a: { ...v, equipos: selPDF, firma_recibe: fRecibe }, ent, firma: typeof st.firma === 'string' && st.firma.startsWith('data:') ? st.firma : undefined }), tipo, { numero: v.numero, fotos }, ent, selPDF);
         const nombre = `Acta de ${tipo} No. ${v.numero} - ${UI.fecha(v.fecha)}.pdf`;
         const fiNuevo = { acta: { ...datosActa(), numero: v.numero } };
         for (const e of sel) {
