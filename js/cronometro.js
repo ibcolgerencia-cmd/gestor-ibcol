@@ -3,7 +3,7 @@
 //  PDF igual al formato Excel: encabezado de la entidad (logo, nombre, dirección,
 //  teléfono/NIT, sede, correo) · Código / Versión / Fecha de aprobación ·
 //  REPS / servicio / fecha de actualización · tabla SERVICIO, EQUIPO, MARCA, MODELO,
-//  SERIE, ACTIVO FIJO, PROVEEDOR, TIPO (CAL / VAL) y 12 meses con CP (calibración
+//  SERIE, CÓDIGO INV. (antes activo fijo), PROVEEDOR, TIPO (CAL / VAL) y 12 meses con CP (calibración
 //  programada) y CE (calibración ejecutada) · convenciones y "Elaborado por".
 //  Proveedor y tipo de cada equipo: equipos.hv.met_proveedor / equipos.hv.met_tipo.
 // =====================================================================
@@ -64,15 +64,15 @@
     const marca = (plan, m) => { const vs = Object.entries(plan || {}).filter(([k, v]) => k !== 'notas' && v && +k.split('-')[0] === m).map(([, v]) => v); return { cp: vs.some((v) => ['P', 'E', 'N'].includes(v)), ce: vs.includes('E'), n: vs.includes('N'), g: vs.find((v) => v === 'G' || v === 'C') }; };
     const body = filas.map((r) => {
       const e = eqd(r.equipo_id); const tip = (e.hv?.met_tipo || 'CAL').toUpperCase();
-      const fila = [U(servDe(e)), U(e.nombre || r.tema || ''), U(NR(e.marca)), U(NR(e.modelo)), U(NR(e.serie)), U(NR(e.activo_fijo)), U(e.hv?.met_proveedor || fmt.proveedor || ''), tip.includes('CAL') ? 'X' : '', tip.includes('VAL') ? 'X' : ''];
+      const fila = [U(servDe(e)), U(e.nombre || r.tema || ''), U(NR(e.marca)), U(NR(e.modelo)), U(NR(e.serie)), U(NR(e.codigo_inv || e.activo_fijo)), U(e.hv?.met_proveedor || fmt.proveedor || ''), tip.includes('CAL') ? 'X' : '', tip.includes('VAL') ? 'X' : ''];
       meses.forEach((v) => { const k = marca(r.cr[v.y]?.plan, v.m); fila.push(k.g || (k.cp ? (k.n ? 'N' : 'P') : ''), k.ce ? 'E' : ''); });
       return fila;
     });
-    const cw = [22, 24, 18, 17, 17, 14, 18, 5.5, 5.5]; const fijo = cw.reduce((a, b) => a + b, 0); const wm = (ancho - fijo) / 24;
+    const cw = [22, 24, 18, 17, 17, 19, 16, 5.5, 5.5]; const fijo = cw.reduce((a, b) => a + b, 0); const wm = (ancho - fijo) / 24;
     const colStyles = {}; cw.forEach((w, i) => { colStyles[i] = { cellWidth: w }; }); for (let i = 0; i < 24; i++) colStyles[9 + i] = { cellWidth: wm, halign: 'center', fontStyle: 'bold' };
     colStyles[7] = { ...colStyles[7], fillColor: GR2, halign: 'center', fontStyle: 'bold' }; colStyles[8] = { ...colStyles[8], fillColor: GR2, halign: 'center', fontStyle: 'bold' };
     const hd = (t, o = {}) => ({ content: t, ...o });
-    const head = [[hd('SERVICIO', { rowSpan: 2 }), hd('EQUIPO', { rowSpan: 2 }), hd('MARCA', { rowSpan: 2 }), hd('MODELO', { rowSpan: 2 }), hd('SERIE', { rowSpan: 2 }), hd('ACTIVO FIJO', { rowSpan: 2 }), hd('PROVEEDOR', { rowSpan: 2 }), hd('TIPO', { colSpan: 2 }),
+    const head = [[hd('SERVICIO', { rowSpan: 2 }), hd('EQUIPO', { rowSpan: 2 }), hd('MARCA', { rowSpan: 2 }), hd('MODELO', { rowSpan: 2 }), hd('SERIE', { rowSpan: 2 }), hd('CÓDIGO INV.', { rowSpan: 2 }), hd('PROVEEDOR', { rowSpan: 2 }), hd('TIPO', { colSpan: 2 }),
       ...meses.map((v) => hd(ventana[0].y !== ventana[11].y ? `${MES[v.m - 1].slice(0, 3)} ${String(v.y).slice(2)}` : MES[v.m - 1], { colSpan: 2 }))],
     ['CAL', 'VAL', ...meses.flatMap(() => ['CP', 'CE'])]];
     if (!body.length) body.push(Array(33).fill('')); // v237: solo las filas con equipos (sin filas vacías de relleno)
