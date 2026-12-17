@@ -54,7 +54,7 @@
       let ok = false; try { ok = JSON.parse(r.texto || '{}').ok === true; } catch { ok = r.estado === 200; }
       return ok ? '<span class="pill ok">Último envío: entregado</span>' : `<span class="pill bad">Último envío: error ${h(String(r.estado || ''))}</span> <small class="muted">${h(String(r.texto || r.error || '').slice(0, 160))}</small>`; };
     const pintarEst = (mm, x) => { mm.body.querySelector('[data-tg-chat]').innerHTML = x?.chat_id ? `<span class="pill ok">Chat conectado</span> ${h(x.chat_nombre || '')} <small class="muted mono">${h(x.chat_id)}</small>` : '<span class="pill warn">Chat sin conectar</span>'; mm.body.querySelector('[data-tg-est]').innerHTML = resp(x); };
-    modal({ titulo: 'Avisos por Telegram de los reportes de daño', size: 'wide',
+    modal({ titulo: 'Avisos por Telegram (reportes de daño y cronogramas)', size: 'wide',
       cuerpo: falta ? `<p>Para activar los avisos falta ejecutar una vez <b>supabase/telegram_dano.sql</b> en Supabase › SQL Editor.</p>` : `<form class="form" onsubmit="return false">
         <p class="muted" style="margin:0 0 10px">Cada vez que alguien registre un reporte de daño (panel, carpeta de la entidad o portal de calidad) le llegará un mensaje de Telegram con la entidad, la sede y el servicio, el equipo, si quedó fuera de servicio, quién reporta con su celular y la descripción.</p>
         <ol style="margin:0 0 12px 18px;line-height:1.6;font-size:.92rem">
@@ -66,8 +66,9 @@
         <div class="fields">${f.input('token', est?.con_token ? 'Token del bot (ya guardado · déjelo vacío para conservarlo)' : 'Token del bot (de @BotFather)', '', { attrs: 'autocomplete="off"' })}</div>
         <label style="display:inline-flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="activo" ${est?.activo || !est?.con_token ? 'checked' : ''}> Enviar un mensaje por cada reporte de daño nuevo</label>
         <div style="margin-top:10px;display:grid;gap:6px"><div data-tg-chat></div><div data-tg-est></div></div>
-        <p class="muted" style="font-size:.8rem;margin-top:10px">El token se guarda en la base de datos y nadie lo puede ver desde el gestor. No comparta el token: quien lo tenga puede enviar mensajes con su bot.</p></form>`,
-      alAbrir: (mm) => { if (!falta) pintarEst(mm, est); },
+        <p class="muted" style="font-size:.8rem;margin-top:10px">El token se guarda en la base de datos y nadie lo puede ver desde el gestor. No comparta el token: quien lo tenga puede enviar mensajes con su bot.</p>
+        <fieldset style="margin-top:12px"><legend>Avisos de mantenimientos y calibraciones programados (cronogramas)</legend><div data-tg-crono><span class="muted">Consultando…</span></div></fieldset></form>`,
+      alAbrir: (mm) => { if (!falta) { pintarEst(mm, est); A.panelAvisosCrono(mm.body.querySelector('[data-tg-crono]')); } },
       acciones: falta ? [{ t: 'Cerrar' }] : [{ t: 'Cerrar' },
         { t: 'Guardar', fn: async (mm) => { const v = leer(mm.body); if (!est?.con_token && !v.token) { toast('Pegue el token que le dio @BotFather', true); return false; }
           if (v.token && !/^\d{5,}:[\w-]{20,}$/.test(String(v.token).trim())) { toast('El token no parece válido (debe verse como 123456789:AAH…)', true); return false; }
@@ -80,6 +81,22 @@
           else toast(`No se pudo conectar: ${r?.detalle || r?.estado || ''}`, true); } catch (e) { toast(e.message, true); } return false; } },
         { t: 'Enviar prueba', cls: 'pri', fn: async (mm) => { try { const id = await S.rpc('tg_probar', {}); if (!id) { toast('Primero guarde el token y conecte su chat', true); return false; } toast('Prueba enviada; revise Telegram');
           setTimeout(async () => { try { est = await S.rpc('tg_config_estado', {}); pintarEst(mm, est); } catch {} }, 3500); } catch (e) { toast(e.message, true); } return false; } }] });
+  };
+
+  // v278 · avisos por Telegram de lo programado en los cronogramas de mantenimiento y metrología (supabase/avisos_cronograma.sql)
+  A.panelAvisosCrono = async (el) => {
+    if (!el) return;
+    let c = null;
+    try { c = await S.rpc('tg_crono_estado', {}); } catch (e) {
+      el.innerHTML = /function|does not exist|schema cache/i.test(e.message || '') ? '<p class="muted" style="margin:0">Para activar estos avisos falta ejecutar una vez <b>supabase/avisos_cronograma.sql</b> en Supabase › SQL Editor.</p>' : `<p class="muted">${h(e.message)}</p>`; return;
+    }
+    const u = c.ultimo;
+    el.innerHTML = `<p class="muted" style="font-size:.86rem;margin:0 0 8px">Cada <b>lunes a las 7:00 a. m.</b> llega un mensaje por entidad con la sede, el servicio y los equipos que tienen <b>mantenimiento preventivo</b> o <b>calibración</b> programados (P) esa semana en los cronogramas, las calibraciones que vencen según la hoja de vida y lo que quedó sin ejecutar de las semanas anteriores del mes. El <b>día 1 de cada mes</b> llega el resumen del mes. Solo se leen los cronogramas: no se cambia nada. No se avisan las semanas en garantía (G), comodato (C) ni lo ya ejecutado.</p>
+      <label style="display:inline-flex;gap:8px;align-items:center"><input type="checkbox" data-tgc-act ${c.activo ? 'checked' : ''}> Enviar los avisos de los cronogramas</label>
+      <div class="actions" style="margin-top:8px"><button type="button" class="btn sm" data-tgc="semana">Enviar ahora: esta semana</button><button type="button" class="btn sm" data-tgc="mes">Enviar ahora: este mes</button></div>
+      <p class="muted" style="font-size:.8rem;margin:6px 0 0">${u ? `Último envío: ${h(u.alcance === 'mes' ? 'resumen del mes' : 'semana')} del ${h(UI.fecha(u.fecha))} · ${h(String(u.mensajes))} mensaje(s)` : 'Todavía no se ha enviado ningún aviso de cronogramas.'}</p>`;
+    el.querySelector('[data-tgc-act]').onchange = async (ev) => { try { await S.rpc('tg_crono_config', { p_activo: ev.target.checked }); S.log('MODIFICA', 'notif_crono', '1', `Avisos de cronogramas por Telegram ${ev.target.checked ? 'activos' : 'inactivos'}`); toast(ev.target.checked ? 'Avisos de cronogramas activados' : 'Avisos de cronogramas desactivados'); } catch (e) { toast(e.message, true); } };
+    el.querySelectorAll('[data-tgc]').forEach((b) => { b.onclick = async () => { b.disabled = true; try { const n = await S.rpc('tg_crono_ahora', { p_alcance: b.dataset.tgc }); toast(n ? `${n} mensaje(s) enviados a Telegram` : 'No hay mantenimientos ni calibraciones programados en ese periodo'); A.panelAvisosCrono(el); } catch (e) { toast(e.message, true); } finally { b.disabled = false; } }; });
   };
 
   // v228 · aviso por WhatsApp de cada reporte de daño (CallMeBot, desde la base de datos: supabase/whatsapp_dano.sql)
@@ -209,7 +226,7 @@
       const nuevos = reps.filter((r) => r.estado === 'Nuevo').length;
       cont.innerHTML = `<header><h3>${I.alerta.replace('<svg', '<svg width="18" height="18" style="vertical-align:-3px"')} Reportes de daño de equipos ${nuevos ? `<span class="pill bad">${nuevos} nuevo${nuevos === 1 ? '' : 's'}</span>` : ''}</h3><div class="actions">
           <select data-rep-f aria-label="Filtrar reportes">${[['abiertos', 'Abiertos'], ['todos', 'Todos'], ...ESTADOS.map((x) => [x, x])].map(([v, t]) => `<option value="${v}" ${v === filtro ? 'selected' : ''}>${t}</option>`).join('')}</select>
-          ${esProp() ? `<button class="btn" data-rep-tg title="Avisos automáticos por Telegram de cada reporte de daño">Telegram</button><button class="btn" data-rep-wa title="Avisos automáticos por WhatsApp de cada reporte de daño">WhatsApp</button>` : ''}<button class="btn pri" data-rep-nuevo>${I.mas} Reportar daño de un equipo</button></div></header>
+          ${esProp() ? `<button class="btn" data-rep-tg title="Avisos por Telegram: reportes de daño y mantenimientos / calibraciones programados en los cronogramas">Telegram</button><button class="btn" data-rep-wa title="Avisos automáticos por WhatsApp de cada reporte de daño">WhatsApp</button>` : ''}<button class="btn pri" data-rep-nuevo>${I.mas} Reportar daño de un equipo</button></div></header>
         ${l.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Fecha</th><th>N°</th>${entidadId ? '' : '<th>Entidad</th>'}<th>Sede · servicio</th><th>Equipo</th><th>Reporta</th><th>Daño</th><th>Estado</th>${esProp() ? '<th></th>' : ''}</tr></thead><tbody>
           ${l.map((r) => { const eq = Q(r.equipo_id), c = C(r.consultorio_id); return `<tr>
             <td class="mono" style="white-space:nowrap">${h(new Date(r.created_at).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }))}</td><td class="mono">${h(r.numero || '')}</td>
