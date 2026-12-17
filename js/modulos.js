@@ -1096,8 +1096,10 @@
   };
   // 2. CRONOGRAMAS: mantenimiento, metrología y capacitación
   A.G.cronogramas = async (el, ctx) => {
-    const tipos = [['mantenimiento', 'Mantenimiento preventivo'], ['metrologia', 'Metrología'], ['capacitacion', 'Capacitación']];
-    const act = st.cronoTab || 'mantenimiento';
+    // v279: el cronograma de capacitación se maneja en Protocolos y programas › Programa y plan de capacitación;
+    //       la pestaña se quita de Cronogramas (los datos y los PDF ya guardados no se borran)
+    const tipos = [['mantenimiento', 'Mantenimiento preventivo'], ['metrologia', 'Metrología']];
+    const act = tipos.some(([k]) => k === st.cronoTab) ? st.cronoTab : 'mantenimiento';
     el.innerHTML = `<div class="tabs">${tipos.map(([k, t]) => `<button data-act="tabCrono" data-k="${k}" class="${k === act ? 'on' : ''}">${t}</button>`).join('')}</div><div data-crono></div>`;
     await A.G.crono(el.querySelector('[data-crono]'), ctx, act);
     const subDe = { mantenimiento: CAT.SUBS_CRONO[0], metrologia: CAT.SUBS_CRONO[1], capacitacion: CAT.SUBS_CRONO[2] };
