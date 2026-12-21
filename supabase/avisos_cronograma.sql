@@ -7,6 +7,9 @@
 --      anteriores del mes (P sin ejecutar);
 --    · el día 1 de cada mes a las 7:00 a. m.: todo lo programado en el mes.
 --  También avisa las calibraciones que vencen según la hoja de vida (próxima calibración) en ese periodo.
+--  v280: las capacitaciones programadas (programa de tecnovigilancia y capacitaciones por equipo) salen en el
+--  mensaje del lunes y del día 1, y cada día a las 7:00 a. m. llega el aviso de las de hoy y mañana.
+--  Se puede volver a ejecutar: no borra ni cambia nada de lo ya configurado.
 --  SOLO LEE: no cambia cronogramas, equipos ni reportes. Las semanas G (garantía), C (comodato),
 --  E (ejecutado) y N no se avisan; tampoco los equipos dados de baja ni los quitados del cronograma.
 --  Requiere haber ejecutado antes supabase/telegram_dano.sql (bot y chat conectados).
@@ -24,6 +27,7 @@ create table if not exists public.notif_crono (
   updated_at timestamptz not null default now()
 );
 alter table public.notif_crono enable row level security;
+alter table public.notif_crono add column if not exists ultimo_cap date;  -- v280
 insert into public.notif_crono (id) values (1) on conflict (id) do nothing;
 
 -- deja máximo n líneas de una lista y agrega «… y N más»
@@ -31,6 +35,34 @@ create or replace function public.tg_lineas(p text, n int) returns text language
   select case when coalesce(array_length(a, 1), 0) <= n then p else array_to_string(a[1:n], E'\n') || E'\n… y ' || (array_length(a, 1) - n) || ' más (ver el cronograma en el gestor)' end
   from (select string_to_array(coalesce(p, ''), E'\n') as a) x
 $$;
+
+-- una línea de una capacitación programada (tv_registros tipo 'sesion')
+create or replace function public.tg_linea_cap(r public.tv_registros) returns text language sql stable as $$
+  select '• ' || to_char(r.fecha, 'DD/MM') || coalesce(' ' || nullif(r.datos->>'hora_ini', ''), '') || ' · ' || coalesce(nullif(r.datos->>'tema', ''), 'Capacitación')
+    || ' · ' || case when r.datos->>'programa' = 'equipos' then 'capacitación en equipos' else 'programa de tecnovigilancia' end
+    || coalesce(' · sede ' || nullif(r.datos->>'sede', ''), '') || coalesce(' · ' || nullif(r.datos->>'modalidad', ''), '')
+    || coalesce(' · ' || nullif(r.datos->>'capacitador', ''), '')
+$$;
+
+-- aviso diario: capacitaciones de hoy y de mañana (todas las entidades)
+create or replace function public.tg_avisos_cap_dia(p_fecha date default null) returns int
+language plpgsql security definer set search_path = public, extensions as $$
+declare hoy date := coalesce(p_fecha, (now() at time zone 'America/Bogota')::date); e record; v_hoy text; n_hoy int; v_man text; n_man int; txt text; enviados int := 0;
+begin
+  for e in select en.id, en.razon_social from entidades en where coalesce(en.activo, true) and en.razon_social not ilike 'COTIZACI%' order by en.razon_social loop
+    select string_agg(public.tg_linea_cap(r), E'\n' order by r.datos->>'hora_ini'), count(*) into v_hoy, n_hoy from tv_registros r
+      where r.entidad_id = e.id and r.tipo = 'sesion' and coalesce(r.datos->>'estado', 'Programada') <> 'Ejecutada' and r.fecha = hoy;
+    select string_agg(public.tg_linea_cap(r), E'\n' order by r.datos->>'hora_ini'), count(*) into v_man, n_man from tv_registros r
+      where r.entidad_id = e.id and r.tipo = 'sesion' and coalesce(r.datos->>'estado', 'Programada') <> 'Ejecutada' and r.fecha = hoy + 1;
+    if coalesce(n_hoy, 0) + coalesce(n_man, 0) = 0 then continue; end if;
+    txt := '🎓 Capacitaciones · ' || e.razon_social;
+    if n_hoy > 0 then txt := txt || E'\n\nHOY ' || to_char(hoy, 'DD/MM/YYYY') || ' (' || n_hoy || E'):\n' || public.tg_lineas(v_hoy, 15); end if;
+    if n_man > 0 then txt := txt || E'\n\nMAÑANA ' || to_char(hoy + 1, 'DD/MM/YYYY') || ' (' || n_man || E'):\n' || public.tg_lineas(v_man, 15); end if;
+    perform tg_enviar(left(txt, 3500), true); enviados := enviados + 1;
+  end loop;
+  return enviados;
+end $$;
+revoke execute on function public.tg_avisos_cap_dia(date) from public, anon, authenticated;
 
 -- arma y envía los mensajes; p_alcance: 'semana' o 'mes'; p_fecha: día de referencia (hoy en Colombia)
 create or replace function public.tg_avisos_crono_enviar(p_alcance text, p_fecha date default null) returns int
@@ -40,7 +72,7 @@ declare
   v_anio int := extract(year from hoy)::int; v_mes int := extract(month from hoy)::int;
   ini date; fin date;
   meses text[] := array['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-  e record; s record; x record; txt text; bloque text; enviados int := 0; hay boolean;
+  e record; s record; x record; txt text; bloque text; enviados int := 0; hay boolean; v_cap text; n_cap int; v_venc text; n_venc int;
 begin
   if p_alcance = 'mes' then ini := date_trunc('month', hoy)::date; fin := (date_trunc('month', hoy) + interval '1 month - 1 day')::date;
   else ini := hoy - ((extract(isodow from hoy)::int) - 1); fin := ini + 6; end if;
@@ -100,6 +132,27 @@ begin
       end if;
       txt := txt || E'\n' || bloque;
     end loop;
+    -- v280 · capacitaciones programadas (programa de tecnovigilancia y capacitaciones por equipo) de la entidad
+    select string_agg(public.tg_linea_cap(r), E'\n' order by r.fecha, r.datos->>'hora_ini'), count(*) into v_cap, n_cap
+      from tv_registros r where r.entidad_id = e.id and r.tipo = 'sesion' and coalesce(r.datos->>'estado', 'Programada') <> 'Ejecutada'
+       and r.fecha between ini and fin;
+    v_venc := null; n_venc := 0;
+    if p_alcance <> 'mes' then
+      select string_agg(public.tg_linea_cap(r), E'\n' order by r.fecha), count(*) into v_venc, n_venc
+        from tv_registros r where r.entidad_id = e.id and r.tipo = 'sesion' and coalesce(r.datos->>'estado', 'Programada') <> 'Ejecutada'
+         and r.fecha between ini - 30 and ini - 1;
+    end if;
+    if coalesce(n_cap, 0) + coalesce(n_venc, 0) > 0 then
+      bloque := '';
+      if n_cap > 0 then bloque := bloque || E'\n🎓 Capacitaciones programadas (' || n_cap || E'):\n' || public.tg_lineas(v_cap, 20); end if;
+      if n_venc > 0 then bloque := bloque || E'\n⏰ Capacitaciones de las últimas 4 semanas sin registrar como ejecutadas (' || n_venc || E'):\n' || public.tg_lineas(v_venc, 10); end if;
+      if length(txt) + length(bloque) > 3300 and txt <> '' then perform tg_enviar(txt, true); enviados := enviados + 1; txt := ''; end if;
+      if txt = '' then
+        txt := case when p_alcance = 'mes' then '🗓 Programado en ' || meses[v_mes] || ' ' || v_anio else '🗓 Programado esta semana (' || to_char(ini, 'DD/MM') || ' al ' || to_char(fin, 'DD/MM') || ')' end
+               || E'\n🏥 ' || e.razon_social;
+      end if;
+      txt := txt || E'\n' || bloque; hay := true;
+    end if;
     if hay and txt <> '' then perform tg_enviar(left(txt, 3500), true); enviados := enviados + 1; end if;
   end loop;
 
@@ -119,6 +172,9 @@ begin
   end if;
   if extract(isodow from hoy) = 1 and coalesce(c.ultimo_semana, '1900-01-01') <> hoy then
     perform tg_avisos_crono_enviar('semana', hoy); update public.notif_crono set ultimo_semana = hoy where id = 1;
+  end if;
+  if coalesce(c.ultimo_cap, '1900-01-01') <> hoy then
+    perform tg_avisos_cap_dia(hoy); update public.notif_crono set ultimo_cap = hoy where id = 1;
   end if;
 end $$;
 revoke execute on function public.tg_avisos_crono_diario() from public, anon, authenticated;
