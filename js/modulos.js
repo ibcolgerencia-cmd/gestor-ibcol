@@ -491,7 +491,7 @@
           ${F.mes ? `<div class="field"><select data-estado aria-label="Estado en el mes"><option value="">Cualquier estado</option><option value="P" ${F.estado === 'P' ? 'selected' : ''}>Programado</option><option value="E" ${F.estado === 'E' ? 'selected' : ''}>Ejecutado</option><option value="N" ${F.estado === 'N' ? 'selected' : ''}>No ejecutado</option></select></div>` : ''}
           <input type="search" data-q value="${h(F.qRaw || '')}" placeholder="Buscar código, equipo, serie…" aria-label="Buscar en el cronograma">
           <span class="muted">${visibles.length} de ${filas.length}</span>
-          ${esProp() && !cap ? `<button class="btn" data-act="cronoSync" title="Marca como ejecutado (E) en el cronograma cada equipo que ya tiene su reporte guardado en el periodo que se ve, y quita la P programada que le corresponde">✓ Marcar ejecutados según reportes</button>` : ''}
+          ${esProp() && !cap ? `<button class="btn" data-act="cronoSync" title="Marca como ejecutado (E) en el cronograma cada equipo que ya tiene su reporte guardado en el periodo que se ve, y quita la P (o la G de garantía) que le corresponde">✓ Marcar ejecutados según reportes</button>` : ''}
           ${esProp() && !cap ? `<button class="btn" data-act="cargarCrono" title="Cargar un cronograma en Excel o PDF (mantenimiento o metrología, con semanas o CP / CE): programa cada equipo en el mismo orden del archivo">${I.subir} Cargar Excel / PDF</button>` : ''}${esProp() && !cap ? `<span class="sp"></span><button class="btn" data-act="marcarCrono" title="Marcar de una vez una semana en uno o varios meses para todos los equipos que se están viendo">✓ Marcar todo</button><button class="btn danger" data-act="eliminarCrono" title="Eliminar el cronograma de una sede o de toda la entidad (las demás sedes no se tocan)">🗑 Eliminar cronograma</button><button class="btn" data-act="limpiarCrono" title="Quitar de una vez las marcas (P, E, N, G, C) de los equipos que se están viendo">✕ Desmarcar todo</button><button class="btn ${editar ? 'pri' : ''}" data-act="editTabla">${I.edit} Modificar datos</button><button class="btn" data-act="llenarArch">${I.subir} Llenar con archivos cargados</button><button class="btn" data-act="llenarNR">Completar vacíos con NO REGISTRA</button>` : ''}</div>
         ${resumen}
         ${ocultosCO || ocultosFuera || F.todosEq ? `<p class="muted" style="margin:4px 0">${F.todosEq ? 'Mostrando todos los equipos (los quitados de este cronograma tienen el botón ↺ para volver a incluirlos).' : !ocultosCO ? '' : Object.values(co).some((o) => o.solo && !o.vacio) ? `Cronograma cargado del archivo «${h(Object.values(co).find((o) => o.solo && !o.vacio)?.archivo || '')}»: ${ocultosCO} equipo${ocultosCO === 1 ? '' : 's'} de la sede que no ${ocultosCO === 1 ? 'está' : 'están'} en el archivo no se muestra${ocultosCO === 1 ? '' : 'n'}.` : `Cronograma eliminado: ${ocultosCO} equipo${ocultosCO === 1 ? '' : 's'} de la sede no se muestra${ocultosCO === 1 ? '' : 'n'} hasta que cargue el cronograma con «Cargar Excel / PDF».`}${!F.todosEq && ocultosFuera ? ` ${ocultosCO ? '·' : ''} ${ocultosFuera} equipo${ocultosFuera === 1 ? '' : 's'} quitado${ocultosFuera === 1 ? '' : 's'} de este cronograma.` : ''} <button class="btn sm" data-act="todosEq">${F.todosEq ? 'Ver solo los del archivo' : 'Mostrar todos'}</button></p>` : ''}
@@ -573,7 +573,7 @@
         cronoSync: async () => {
           const v0 = ventana[0], v1 = ventana[ventana.length - 1];
           const desde = `${v0.y}-${String(v0.m).padStart(2, '0')}-01`, hasta = `${v1.y}-${String(v1.m).padStart(2, '0')}-31`;
-          if (!(await confirmar(`¿Marcar como ejecutado (E) en el cronograma de ${tipo === 'metrologia' ? 'metrología' : 'mantenimiento'} a los ${visibles.length} equipos que se ven, según los reportes ${tipo === 'metrologia' ? 'de metrología' : 'preventivos'} ya guardados entre ${CAT.MESES[v0.m - 1]} ${v0.y} y ${CAT.MESES[v1.m - 1]} ${v1.y}? A cada reporte se le quita la P programada de ese mes (o la más cercana, hasta 2 meses antes o después). Las semanas G, C y las que ya tienen E no cambian.`, 'Marcar ejecutados'))) return;
+          if (!(await confirmar(`¿Marcar como ejecutado (E) en el cronograma de ${tipo === 'metrologia' ? 'metrología' : 'mantenimiento'} a los ${visibles.length} equipos que se ven, según los reportes ${tipo === 'metrologia' ? 'de metrología' : 'preventivos'} ya guardados entre ${CAT.MESES[v0.m - 1]} ${v0.y} y ${CAT.MESES[v1.m - 1]} ${v1.y}? A cada reporte se le quita la P (o la G de garantía) de ese mes, o la más cercana hasta 2 meses antes o después. Las semanas C (comodato) y las que ya tienen E no cambian.`, 'Marcar ejecutados'))) return;
           toast('Revisando los reportes…');
           const r = await A.sincronizarCronoReportes(ent, tipo, visibles.map((x) => x.equipo_id), desde, hasta);
           toast(r.n ? `${r.n} equipo(s) marcados como ejecutados (${r.reportes} reportes revisados)` : `Nada que marcar: los ${r.reportes} reportes del periodo ya estaban en el cronograma`);
@@ -1050,7 +1050,8 @@
   // Marca como ejecutada la semana del cronograma correspondiente a una fecha
   // v281 · al guardar un reporte preventivo (o de metrología) el cronograma marca E en la semana del reporte y se quita
   //        la P programada que corresponde: la del mismo mes; si ese mes no tenía, la más cercana pendiente de los 2 meses
-  //        anteriores (atrasada) o de los 2 siguientes (adelantada), también entre dos años. G, C y E no se tocan.
+  //        anteriores (atrasada) o de los 2 siguientes (adelantada), también entre dos años. C y E no se tocan.
+  //        v282: una semana G (garantía) también pasa a E cuando se hace el reporte (mantenimiento por cumplimiento de la garantía).
   A.marcarCrono = async (eq, tipo, fecha, { cronos } = {}) => {
     if (!fecha) return null;
     const d = new Date(fecha + 'T12:00:00'), anio = d.getFullYear(), mes = d.getMonth() + 1, sem = Math.min(4, Math.ceil(d.getDate() / 7));
@@ -1060,8 +1061,8 @@
     const c0 = fila(anio); if (c0 && Object.entries(c0.plan || {}).some(([k, v]) => +k.split('-')[0] === mes && v === 'E')) return null;
     const abs = (y, m) => y * 12 + (m - 1), a0 = abs(anio, mes);
     const cand = [];
-    lista.forEach((c) => Object.entries(c.plan || {}).forEach(([k, v]) => { if (!['P', 'N'].includes(v)) return; const m = +k.split('-')[0], dist = abs(c.anio, m) - a0; if (dist >= -2 && dist <= 2) cand.push({ c, k, dist }); }));
-    cand.sort((x, y) => (Math.abs(x.dist) - Math.abs(y.dist)) || (x.dist - y.dist)); // mismo mes, luego el atrasado, luego el adelantado
+    lista.forEach((c) => Object.entries(c.plan || {}).forEach(([k, v]) => { if (!['P', 'N', 'G'].includes(v)) return; const m = +k.split('-')[0], dist = abs(c.anio, m) - a0; if (dist >= -2 && dist <= 2) cand.push({ c, k, dist, g: v === 'G' ? 1 : 0 }); }));
+    cand.sort((x, y) => (Math.abs(x.dist) - Math.abs(y.dist)) || (x.dist - y.dist) || (x.g - y.g)); // mismo mes, luego el atrasado, luego el adelantado; P antes que G
     const q = cand[0];
     let c = c0;
     if (!c) c = await S.insert('cronogramas', { entidad_id: eq.entidad_id, equipo_id: eq.id, tipo, anio, plan: {} });
