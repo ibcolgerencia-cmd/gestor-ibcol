@@ -569,6 +569,24 @@ window.APP = (() => {
   A.ordenar = (l) => [...l].sort((a, b) => sedeK(a).localeCompare(sedeK(b), 'es', { numeric: true, sensitivity: 'base' }) || ((a.orden ?? 9999) - (b.orden ?? 9999)) || String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.nombre || '').localeCompare(String(b.nombre || '')));
   A.sinNum = (t) => String(t || '').replace(/^\s*\d+(\.\d+)*\s*[.\-)]\s*/, '').trim();
   A.numDe = (t) => { const m = String(t || '').match(/^\s*(\d+)/); return m ? +m[1] : null; };
+  // v283 · cambiar la posición de un equipo dentro de su servicio (inventario, cronogramas e información del equipo):
+  //        se intercambia con el de arriba o el de abajo y el servicio queda numerado 1, 2, 3… (equipos.orden);
+  //        en los cronogramas cargados de la sede (config.crono_orden) los dos equipos también cambian de lugar.
+  A.moverEquipo = async (ent, eq, dir, eqsTodos, consTodos) => {
+    const lista = A.ordenar(eqsTodos.filter((x) => x.consultorio_id === eq.consultorio_id));
+    const i = lista.findIndex((x) => x.id === eq.id), j = i + dir;
+    if (i < 0 || j < 0 || j >= lista.length) { toast(dir < 0 ? 'Ya es el primero del servicio' : 'Ya es el último del servicio'); return false; }
+    const otro = lista[j]; [lista[i], lista[j]] = [lista[j], lista[i]];
+    for (const [k, x] of lista.entries()) if ((x.orden ?? null) !== k + 1) { await S.update('equipos', x.id, { orden: k + 1 }); x.orden = k + 1; }
+    const fresh = (await S.get('entidades', ent.id)) || ent; const cfg = { ...(fresh.config || {}) };
+    if (cfg.crono_orden) {
+      let cambio = false; const co = {};
+      Object.entries(cfg.crono_orden).forEach(([tp, porS]) => { const nS = {}; Object.entries(porS || {}).forEach(([sd, o]) => { const ids = [...(o.ids || [])]; const a = ids.indexOf(eq.id), b = ids.indexOf(otro.id); if (a >= 0 && b >= 0) { [ids[a], ids[b]] = [ids[b], ids[a]]; cambio = true; } nS[sd] = { ...o, ids }; }); co[tp] = nS; });
+      if (cambio) { cfg.crono_orden = co; await S.update('entidades', ent.id, { config: cfg }); ent.config = cfg; }
+    }
+    S.log('EDITAR', 'equipos', eq.id, `${eq.codigo_inv} cambia de posición con ${otro.codigo_inv} en su servicio`);
+    return true;
+  };
   A.numerado = (lista) => A.ordenar(lista).map((x, i) => ({ ...x, _n: i + 1 }));
   const slug = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_');
   const CARP_EQ = 'equipos';
@@ -653,7 +671,7 @@ window.APP = (() => {
     const titulo = A.nomCarpeta(ent, 'ent', CARP_EQ);
     const sinCons = A.numerado(eqsR.filter((e) => !cons.some((c) => c.id === e.consultorio_id)));
     const fila = (e) => `<button class="eq-row" data-act="abrirEq" data-id="${e.id}"><span class="cod">${e._n}. ${h(e.codigo_inv)}</span><span class="nm"><b>${h(e.nombre)}</b><small>${h([e.marca, e.modelo].filter(Boolean).join(' · '))}</small></span><span class="mm muted mono" style="font-size:.8rem">S/N ${h(e.serie || '—')}</span><span class="badges">${A.riesgo(e.clase_riesgo)}${A.estadoPill(e.estado)}</span></button>`;
-    const filaEq = (e) => (esProp() ? `<div class="eq-wrap">${fila(e)}<button class="icon-btn eq-edit" data-act="editEqLista" data-id="${e.id}" title="Editar el nombre y los datos del equipo" aria-label="Editar ${h(e.nombre)}">${I.edit}</button><button class="icon-btn bad eq-del" data-act="borrarEqLista" data-id="${e.id}" title="Eliminar este equipo" aria-label="Eliminar ${h(e.nombre)} (${h(e.codigo_inv)})">${I.del}</button></div>` : fila(e));
+    const filaEq = (e) => (esProp() ? `<div class="eq-wrap">${fila(e)}<span class="eq-mov"><button class="icon-btn" data-act="moverEqLista" data-id="${e.id}" data-dir="-1" title="Subir: pasa a la posición anterior en el inventario, los cronogramas y la información del equipo" aria-label="Subir ${h(e.nombre)}">↑</button><button class="icon-btn" data-act="moverEqLista" data-id="${e.id}" data-dir="1" title="Bajar: pasa a la posición siguiente" aria-label="Bajar ${h(e.nombre)}">↓</button></span><button class="icon-btn eq-edit" data-act="editEqLista" data-id="${e.id}" title="Editar el nombre y los datos del equipo" aria-label="Editar ${h(e.nombre)}">${I.edit}</button><button class="icon-btn bad eq-del" data-act="borrarEqLista" data-id="${e.id}" title="Eliminar este equipo" aria-label="Eliminar ${h(e.nombre)} (${h(e.codigo_inv)})">${I.del}</button></div>` : fila(e));
     const sala = (c, lista) => `<section class="room"><header><h3>${c ? `${c._n}. ${h(c.nombre.toUpperCase())}` : 'SIN SERVICIO ASIGNADO'} ${c?.sede ? `<small class="muted" style="font-family:var(--f-body);font-weight:400;font-size:.85rem">${h(c.sede)}${c.servicio ? ' · ' + h(c.servicio) : ''}</small>` : ''}</h3>
         <div class="actions"><span class="pill">${lista.length} equipo${lista.length === 1 ? '' : 's'}</span>${esProp() && c ? `<button class="icon-btn" data-act="editCons" data-id="${c.id}" aria-label="Editar área">${I.edit}</button><button class="icon-btn bad" data-act="delCons" data-id="${c.id}" aria-label="Eliminar área" title="Eliminar esta área o consultorio (si tiene equipos, primero se pasan a otra área)">${I.del}</button><button class="btn sm" data-act="nuevoEq" data-cons="${c.id}">${I.mas} Equipo</button>` : ''}</div></header>
         <div class="eq-list">${lista.map(filaEq).join('') || '<div class="empty">Sin equipos registrados.</div>'}</div></section>`;
@@ -713,6 +731,7 @@ window.APP = (() => {
     A.acts({
       abrirEq: (d) => go('equipo', { id: d.id }),
       editEqLista: (d) => { const e = eqsR.find((x) => x.id === d.id); if (e) A.editarEquipoRapido(e, consR); },
+      moverEqLista: async (d) => { const e = eqsR.find((x) => x.id === d.id); if (!e) return; const y0 = scrollY; const r = await A.moverEquipo(ent, e, +d.dir, eqsR, consR); if (r) { st.ultEq = e.id; await A.recargar(); scrollTo(0, y0); } },
       borrarEqLista: async (d) => {
         const e = eqsR.find((x) => x.id === d.id); if (!e) return;
         const docs = await S.list('documentos', { equipo_id: e.id });
