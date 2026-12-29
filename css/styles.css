@@ -520,7 +520,11 @@ table.crono { border-collapse: collapse; font-size: .8rem; }
 .crono-grupos .chip.on, .inv-vistas .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .crono-grupos .chip.on small { color: inherit; opacity: .8; }
 .cfg-cols legend .btn.sm { margin-left: 6px; padding: 2px 8px; font-size: .75rem; }
-.eq-wrap { grid-template-columns: minmax(0, 1fr) auto auto; }
+.eq-wrap { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.eq-wrap .eq-mov { display: inline-flex; gap: 0; opacity: .45; }
+.eq-wrap:hover .eq-mov, .eq-wrap .eq-mov:focus-within { opacity: 1; }
+.eq-wrap .eq-mov .icon-btn { font-weight: 700; width: 28px; }
+@media (hover: none) { .eq-wrap .eq-mov { opacity: .85; } }
 .eq-wrap .eq-edit { opacity: .55; }
 .eq-wrap .eq-del { margin-left: 2px; }
 .eq-wrap:hover .eq-edit, .eq-wrap .eq-edit:focus-visible { opacity: 1; }
