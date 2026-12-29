@@ -587,6 +587,11 @@ window.APP = (() => {
     S.log('EDITAR', 'equipos', eq.id, `${eq.codigo_inv} cambia de posición con ${otro.codigo_inv} en su servicio`);
     return true;
   };
+  // v284 · posición de un equipo en la lista de un cronograma cargado (config.crono_orden): junto a los de su servicio,
+  //        según el orden del inventario (servicio y N° de orden), en lugar de quedar al final
+  A.llaveInv = (eqs, cons) => { const ci = new Map(A.ordenar(cons || []).map((c, i) => [c.id, i])); const by = new Map((eqs || []).map((e) => [e.id, e])); return (id) => { const e = by.get(id); return e ? (ci.get(e.consultorio_id) ?? 9000) * 1e5 + (e.orden ?? 90000) : Infinity; }; };
+  A.insertarOrdenInv = (ids, id, eqs, cons) => { const k = A.llaveInv(eqs, cons), kv = k(id), l = (ids || []).filter((x) => x !== id); const p = l.findIndex((x) => k(x) > kv); if (p < 0) l.push(id); else l.splice(p, 0, id); return l; };
+  A.ordenarIdsInv = (ids, eqs, cons) => { const k = A.llaveInv(eqs, cons); return (ids || []).map((x, i) => [x, i]).sort((a, b) => (k(a[0]) - k(b[0])) || (a[1] - b[1])).map((x) => x[0]); };
   A.numerado = (lista) => A.ordenar(lista).map((x, i) => ({ ...x, _n: i + 1 }));
   const slug = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_');
   const CARP_EQ = 'equipos';

@@ -309,17 +309,18 @@
             if (!destino) { toast('Elija el servicio de destino', true); return false; }
             const sdDest = sedeC(destino), cambianSede = lista.filter((e) => e.consultorio_id !== destino.id && sedeDeEq(e) !== sdDest);
             if (cambianSede.length && !(await confirmar(`¿Trasladar ${cambianSede.length} equipo${cambianSede.length === 1 ? '' : 's'} a la sede ${sdDest} (servicio ${destino.nombre})? Se van con toda su documentación y dejan de aparecer en el inventario, los cronogramas y las carpetas de su sede actual.`, 'Trasladar'))) return false;
-            let ord = eqs.filter((e) => e.consultorio_id === destino.id).reduce((mx, e) => Math.max(mx, e.orden || 0), 0);
+            let ord = eqs.filter((e) => e.consultorio_id === destino.id).reduce((mx, e) => Math.max(mx, e.orden || 0), 0); const nuevoOrd = new Map();
             for (const e of lista) {
               if (e.consultorio_id === destino.id) continue;
               const c0 = cons.find((c) => c.id === e.consultorio_id), desde = c0?.nombre || '', sd0 = sedeC(c0);
+              nuevoOrd.set(e.id, ord + 1);
               await S.update('equipos', e.id, { consultorio_id: destino.id, orden: ++ord, ...(v.ubic ? { ubicacion: destino.nombre } : {}) });
               S.log('EDITAR', 'equipos', e.id, sd0 !== sdDest ? `${e.codigo_inv} trasladado de la sede ${sd0} (${desde}) a la sede ${sdDest} (${destino.nombre}) con toda su documentación` : `${e.codigo_inv} movido de ${desde} a ${destino.nombre}`);
             }
             // v268 · traslado entre sedes: el equipo pasa a los cronogramas cargados de la sede nueva y sale de los de la anterior
             if (cambianSede.length) {
               const fresh = (await S.get('entidades', ent.id)) || ent; const cfg = { ...(fresh.config || {}) }; const ids = cambianSede.map((e) => e.id); let cambio = false;
-              if (cfg.crono_orden) { const co = {}; Object.entries(cfg.crono_orden).forEach(([tp, porS]) => { const nS = {}; Object.entries(porS || {}).forEach(([sd, o]) => { let l = (o.ids || []).filter((x) => sd === sdDest || !ids.includes(x)); if (sd === sdDest && o.solo) l = [...l, ...ids.filter((x) => !l.includes(x))]; if (l.length !== (o.ids || []).length) cambio = true; nS[sd] = { ...o, ids: l }; }); co[tp] = nS; }); cfg.crono_orden = co; }
+              if (cfg.crono_orden) { const co = {}; Object.entries(cfg.crono_orden).forEach(([tp, porS]) => { const nS = {}; Object.entries(porS || {}).forEach(([sd, o]) => { let l = (o.ids || []).filter((x) => sd === sdDest || !ids.includes(x)); if (sd === sdDest && o.solo) { const eqsN = eqs.map((x) => (nuevoOrd.has(x.id) ? { ...x, consultorio_id: destino.id, orden: nuevoOrd.get(x.id) } : x)); ids.filter((x) => !l.includes(x)).forEach((x) => { l = A.insertarOrdenInv(l, x, eqsN, cons); }); } if (l.length !== (o.ids || []).length) cambio = true; nS[sd] = { ...o, ids: l }; }); co[tp] = nS; }); cfg.crono_orden = co; }
               if (cfg.crono_eq) { const grupos = cfg.crono_grupos || []; const ce = { ...cfg.crono_eq }; ids.forEach((id) => { const g = grupos.find((x) => x.id === ce[id]); if (ce[id] && (!g || (g.sede && g.sede !== sdDest))) { delete ce[id]; cambio = true; } }); cfg.crono_eq = ce; }
               if (cambio) { await S.update('entidades', ent.id, { config: cfg }); ent.config = cfg; }
             }
@@ -491,6 +492,7 @@
           ${F.mes ? `<div class="field"><select data-estado aria-label="Estado en el mes"><option value="">Cualquier estado</option><option value="P" ${F.estado === 'P' ? 'selected' : ''}>Programado</option><option value="E" ${F.estado === 'E' ? 'selected' : ''}>Ejecutado</option><option value="N" ${F.estado === 'N' ? 'selected' : ''}>No ejecutado</option></select></div>` : ''}
           <input type="search" data-q value="${h(F.qRaw || '')}" placeholder="Buscar código, equipo, serie…" aria-label="Buscar en el cronograma">
           <span class="muted">${visibles.length} de ${filas.length}</span>
+          ${esProp() && !cap && sedeVista && co[sedeVista]?.ids?.length ? `<button class="btn" data-act="cronoOrdInv" title="Deja los equipos de este cronograma de la sede en el mismo orden del inventario (servicio por servicio). Solo cambia el orden de las filas: la programación no cambia">⇅ Ordenar como el inventario</button>` : ''}
           ${esProp() && !cap ? `<button class="btn" data-act="cronoSync" title="Marca como ejecutado (E) en el cronograma cada equipo que ya tiene su reporte guardado en el periodo que se ve, y quita la P (o la G de garantía) que le corresponde">✓ Marcar ejecutados según reportes</button>` : ''}
           ${esProp() && !cap ? `<button class="btn" data-act="cargarCrono" title="Cargar un cronograma en Excel o PDF (mantenimiento o metrología, con semanas o CP / CE): programa cada equipo en el mismo orden del archivo">${I.subir} Cargar Excel / PDF</button>` : ''}${esProp() && !cap ? `<span class="sp"></span><button class="btn" data-act="marcarCrono" title="Marcar de una vez una semana en uno o varios meses para todos los equipos que se están viendo">✓ Marcar todo</button><button class="btn danger" data-act="eliminarCrono" title="Eliminar el cronograma de una sede o de toda la entidad (las demás sedes no se tocan)">🗑 Eliminar cronograma</button><button class="btn" data-act="limpiarCrono" title="Quitar de una vez las marcas (P, E, N, G, C) de los equipos que se están viendo">✕ Desmarcar todo</button><button class="btn ${editar ? 'pri' : ''}" data-act="editTabla">${I.edit} Modificar datos</button><button class="btn" data-act="llenarArch">${I.subir} Llenar con archivos cargados</button><button class="btn" data-act="llenarNR">Completar vacíos con NO REGISTRA</button>` : ''}</div>
         ${resumen}
@@ -570,6 +572,17 @@
         anio12: () => { F.anio12 = !F.anio12; pintar(); },
         llenarNR: () => A.completarNR([...new Set(visibles.map((r) => eqd(r.equipo_id)).filter((e) => e.id))], pintar),
         llenarArch: () => A.llenarDesdeArchivos(ent, { sede: sedeCtx || null, tipo: cap ? null : tipo, anio, alTerminar: () => { st.cronoAnio = anio; A.recargar(); } }),
+        cronoOrdInv: async () => {
+          const fresh = (await S.get('entidades', ent.id)) || ent; const cfg = { ...(fresh.config || {}) }; const o = cfg.crono_orden?.[tipo]?.[sedeVista];
+          if (!o?.ids?.length) { toast('Este cronograma no tiene una lista cargada'); return; }
+          const nuevo = A.ordenarIdsInv(o.ids, eqs, cons); const cambian = nuevo.filter((x, i) => x !== o.ids[i]).length;
+          if (!cambian) { toast('El cronograma ya está en el orden del inventario'); return; }
+          if (!(await confirmar(`¿Ordenar el cronograma de ${tipo === 'metrologia' ? 'metrología' : 'mantenimiento'} de ${sedeVista} como el inventario? ${cambian} equipo${cambian === 1 ? '' : 's'} cambian de fila. La programación, las fechas y los reportes no cambian.`, 'Ordenar'))) return;
+          const co2 = { ...cfg.crono_orden }; co2[tipo] = { ...co2[tipo], [sedeVista]: { ...o, ids: nuevo } }; cfg.crono_orden = co2;
+          await S.update('entidades', ent.id, { config: cfg }); ent.config = cfg;
+          S.log('EDITAR', 'entidades', ent.id, `Cronograma de ${tipo} de ${sedeVista} ordenado como el inventario (${cambian} filas)`);
+          toast('Cronograma ordenado como el inventario'); await A.recargar();
+        },
         cronoSync: async () => {
           const v0 = ventana[0], v1 = ventana[ventana.length - 1];
           const desde = `${v0.y}-${String(v0.m).padStart(2, '0')}-01`, hasta = `${v1.y}-${String(v1.m).padStart(2, '0')}-31`;
@@ -682,7 +695,7 @@
           const e = eqd(filas[+d.r].equipo_id);
           const fresh = (await S.get('entidades', ent.id)) || ent; const cfg = { ...(fresh.config || {}) };
           const cf = { ...(cfg.crono_fuera || {}) }; cf[tipo] = (cf[tipo] || []).filter((x) => x !== e.id); cfg.crono_fuera = cf;
-          const sd = sedeVista || sedeEq(e); if (cfg.crono_orden?.[tipo]?.[sd]?.solo) { const co2 = { ...cfg.crono_orden }; const pt = { ...co2[tipo] }; pt[sd] = { ...pt[sd], ids: [...(pt[sd].ids || []), e.id] }; co2[tipo] = pt; cfg.crono_orden = co2; }
+          const sd = sedeVista || sedeEq(e); if (cfg.crono_orden?.[tipo]?.[sd]?.solo) { const co2 = { ...cfg.crono_orden }; const pt = { ...co2[tipo] }; pt[sd] = { ...pt[sd], ids: A.insertarOrdenInv(pt[sd].ids, e.id, eqs, cons) }; co2[tipo] = pt; cfg.crono_orden = co2; }
           await S.update('entidades', ent.id, { config: cfg }); ent.config = cfg;
           S.log('EDITAR', 'cronogramas', ent.id, `Volver a incluir ${e.codigo_inv || e.nombre} en el cronograma de ${tipo}`);
           toast(`${e.codigo_inv || e.nombre} incluido de nuevo`); A.recargar();
@@ -947,7 +960,7 @@
               // que se vea en este cronograma: sale de «quitados» y entra a la lista del cronograma cargado de la sede
               const fresh = (await S.get('entidades', ent.id)) || ent; const cfg = { ...(fresh.config || {}) };
               const cf = { ...(cfg.crono_fuera || {}) }; cf[tipo] = (cf[tipo] || []).filter((x) => x !== e.id); cfg.crono_fuera = cf;
-              const sd = sedeVista || sedeEq(e); if (cfg.crono_orden?.[tipo]?.[sd]) { const co2 = { ...cfg.crono_orden }; const pt = { ...co2[tipo] }; const ids = (pt[sd].ids || []).filter((x) => x !== e.id); pt[sd] = { ...pt[sd], ids: [...ids, e.id], vacio: false }; co2[tipo] = pt; cfg.crono_orden = co2; }
+              const sd = sedeVista || sedeEq(e); if (cfg.crono_orden?.[tipo]?.[sd]) { const co2 = { ...cfg.crono_orden }; const pt = { ...co2[tipo] }; pt[sd] = { ...pt[sd], ids: A.insertarOrdenInv(pt[sd].ids, e.id, eqs, cons), vacio: false }; co2[tipo] = pt; cfg.crono_orden = co2; }
               await S.update('entidades', ent.id, { config: cfg }); ent.config = cfg;
               S.log('EDITAR', 'cronogramas', ent.id, `Agregar ${e.codigo_inv || e.nombre} al cronograma de ${tipo}`);
               toast(`${e.codigo_inv || e.nombre} agregado al cronograma`); pintar();
