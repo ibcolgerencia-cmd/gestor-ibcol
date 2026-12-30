@@ -630,12 +630,34 @@ window.APP = (() => {
       <div class="page-head"><div><span class="eyebrow">${sede ? `Sede · ${h(ent.razon_social)}` : 'Carpeta digital de la entidad'}</span><h1>${h(sede ? sede.toUpperCase() : ent.razon_social)}</h1>
         <span class="muted">NIT <span class="mono">${h(ent.nit || '—')}</span> · REPS <span class="mono">${h(ent.reps || '—')}</span> · ${h(ent.ciudad || '')}</span></div>
         ${esProp() ? `<div class="actions"><button class="btn" data-act="editEnt">${I.edit} Editar</button><button class="btn" data-act="usuariosEnt">${I.users} Accesos</button>${sede ? `<button class="btn danger" data-act="borrarSede" data-s="${h(sede)}">${I.del} Eliminar sede</button>` : ''}${!sede ? `<button class="btn" data-act="nuevaSede" title="Agregar una sede o servicio (ej. HOME CARE)">${I.mas} Sede</button>` : ''}<button class="btn" data-act="carpetaPDF" title="Descargar toda la carpeta de la entidad en un solo PDF (solo administrador)">${I.pdf} Descargar carpeta</button><button class="btn" data-act="papelera" title="Documentos y reportes eliminados de esta entidad: ver y restaurar">${I.del} Papelera</button><button class="btn" data-act="configCarp" title="Quitar o volver a mostrar carpetas para esta entidad">${I.carpeta} Carpetas${ocE.size + A.ocultas(ent, 'eq').size ? ` <span class="pill">${ocE.size + A.ocultas(ent, 'eq').size} quitadas</span>` : ''}</button><button class="btn pri" data-act="importarDrive">${I.subir} Importar carpeta de la entidad</button></div>` : ''}</div>
+      <section class="panel eq-buscar"><label class="eyebrow" for="eqBuscarIn">Buscar equipo${sede ? ` en ${h(sede)}` : ' en toda la entidad'}</label>
+        <input id="eqBuscarIn" type="search" data-eqbuscar autocomplete="off" placeholder="Serie, activo fijo, código de inventario, marca, modelo o nombre…" aria-label="Buscar equipo por serie, activo fijo, código de inventario o marca">
+        <div class="eq-list" data-eqres hidden></div></section>
       ${tarjetasSedes}
       <section class="panel" data-reportes></section>
       ${A.kpiTiles(k, ['mp', 'mm', 'mv', 'disp'])}
       ${A.alertasPlegables(venc, 'Mantenimientos, calibraciones, garantías y documentos', 'entidad')}
       ${porSedes && !sede ? '<h2 class="sede-tit" style="margin-top:8px">TODA LA ENTIDAD (TODAS LAS SEDES)</h2>' : ''}${grupos.map((g) => `<section class="folder-group"><span class="eyebrow">${h(g)}</span><div class="folders">${visiblesE.filter((c) => c.g === g).map((c) => A.tarjetaCarpeta(c, etiqueta(c), 'ent', ent)).join('')}${esProp() ? `<div class="folder-w"><button class="folder folder-nueva" data-act="nuevaCarpeta" data-g="${h(g)}" style="border-style:dashed"><span class="ic"></span><b>${I.mas} Nueva carpeta</b><small>Crear carpeta en esta entidad</small></button></div>` : ''}</div></section>`).join('')}`;
     A.panelReportes?.(content().querySelector('[data-reportes]'), { entidadId: id });
+    // v285 · buscador de equipos al inicio de la entidad (o de la sede): serie, activo fijo, código de inventario, marca, modelo o nombre
+    {
+      const inp = content().querySelector('[data-eqbuscar]'), res = content().querySelector('[data-eqres]');
+      const consM = new Map(consE.map((c) => [c.id, c]));
+      const idx = eqs.map((e) => ({ e, t: norm([e.serie, e.activo_fijo, e.codigo_inv, e.marca, e.modelo, e.nombre].join(' ')).replace(/\s+/g, ' '), c: norm([e.serie, e.activo_fijo, e.codigo_inv].join(' ')).replace(/[\s\-_.\/]/g, '') }));
+      const pintar = () => {
+        const q = norm(inp.value).trim(); if (!q) { res.hidden = true; res.innerHTML = ''; return; }
+        const pals = q.split(/\s+/), qc = q.replace(/[\s\-_.\/]/g, '');
+        const hall = idx.filter((x) => pals.every((p) => x.t.includes(p)) || (qc.length >= 3 && x.c.includes(qc)));
+        hall.sort((a, b) => (a.e.estado === 'Dado de baja') - (b.e.estado === 'Dado de baja') || String(a.e.codigo_inv || '').localeCompare(String(b.e.codigo_inv || ''), 'es', { numeric: true }));
+        res.hidden = false;
+        res.innerHTML = hall.length ? hall.slice(0, 40).map(({ e }) => { const c = consM.get(e.consultorio_id); return `<button class="eq-row" data-act="abrirEq" data-id="${e.id}"><span class="cod">${h(e.codigo_inv || '—')}</span><span class="nm"><b>${h(e.nombre)}</b><small>${h([e.marca, e.modelo].filter(Boolean).join(' · '))}${e.activo_fijo ? ` · A.F. ${h(e.activo_fijo)}` : ''}</small></span><span class="mm muted" style="font-size:.8rem">S/N <span class="mono">${h(e.serie || '—')}</span><br>${h([porSedes && !sede ? (c?.sede || 'Sede principal') : '', c?.nombre || 'Sin servicio'].filter(Boolean).join(' · '))}</span><span class="badges">${A.estadoPill(e.estado)}</span></button>`; }).join('') + (hall.length > 40 ? `<div class="empty">${hall.length - 40} equipos más: escriba más datos para afinar la búsqueda.</div>` : '') : '<div class="empty">No se encontró ningún equipo con ese dato.</div>';
+      };
+      let tm; inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(pintar, 120); });
+      inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { const b = res.querySelector('[data-act="abrirEq"]'); if (b && res.querySelectorAll('[data-act="abrirEq"]').length === 1) b.click(); } });
+      if (st.eqBuscarQ?.[id + '|' + (sede || '')]) { inp.value = st.eqBuscarQ[id + '|' + (sede || '')]; pintar(); }
+      inp.addEventListener('change', () => { st.eqBuscarQ = { ...(st.eqBuscarQ || {}), [id + '|' + (sede || '')]: inp.value }; });
+      res.addEventListener('click', () => { st.eqBuscarQ = { ...(st.eqBuscarQ || {}), [id + '|' + (sede || '')]: inp.value }; });
+    }
     A.acts({
       abrirEq: (d) => go('equipo', { id: d.id }),
       carpeta: (d) => (d.k === CARP_EQ ? go('areas', { id, ...(sede ? { sede } : {}) }) : go('carpeta', { ent: id, k: d.k, ...(sede ? { sede } : {}) })),
