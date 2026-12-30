@@ -793,3 +793,8 @@ h1 .icon-btn { vertical-align: middle; }
 }
 @keyframes lhEntraV { from { opacity: 0; transform: translateY(calc(-50% + 18px)); } to { opacity: 1; transform: translateY(-50%); } }
 @media (min-width: 821px) and (max-width: 1399px) { .login-hero .lh-lema, .login-hero .lh-chips { display: none; } .login-hero .lh-video { width: min(100%, 460px); } }
+
+/* v285 · buscador de equipos al inicio de la entidad */
+.eq-buscar { padding: 14px 16px; margin-bottom: 14px; }
+.eq-buscar input[type=search] { width: 100%; margin-top: 6px; font-size: 1rem; padding: 10px 12px; }
+.eq-buscar .eq-list { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; max-height: 460px; overflow: auto; }
